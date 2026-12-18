@@ -56,6 +56,9 @@ export function ChallengeScreen({
   onStopDurationChallenge,
   question,
 }: ChallengeScreenProps) {
+  const asksForAnswers = question.type === 'count' && question.category !== 'koerperlich';
+  const reviewAnswers = challengeState?.status === 'review' && asksForAnswers;
+  const goal = formatChallengeGoal(biddingState.currentBid, question);
   return (
     <section className="workspace round-screen" aria-labelledby="challenge-title">
       <div
@@ -64,27 +67,29 @@ export function ChallengeScreen({
         data-challenge-type={question.type}
         data-facing-team-id={challengeFacingTeam?.id}
       >
-        <p className="eyebrow">Challenge</p>
-        <h2 id="challenge-title" className="turn-label">
-          {formatChallengePerformer(challengeTeam, challengeTeamRole)} muss{' '}
-          {formatChallengeGoal(biddingState.currentBid, question)} schaffen
-        </h2>
-        {challengeTeamRole ? (
-          <p className="round-meta">
-            {formatChallengeRoleContext(challengeTeam, challengeTeamRole)}
-            {!challengeFacingTeam && judgingTeam && <> · <strong>{judgingTeam.name} zählt mit</strong></>}
-          </p>
-        ) : null}
-        <p className="round-meta">{question.text}</p>
-        <QuestionGuidance question={question} />
-        {challengeState?.drawingCategory ? (
-          <p className="drawing-category-callout">
-            <span>Zeichen-Kategorie</span>
-            <strong>{challengeState.drawingCategory}</strong>
-          </p>
-        ) : null}
-        <ChallengeIllustration question={question} />
-        {riskJoker}
+        <div className="challenge-context">
+          <p className="eyebrow">Challenge</p>
+          <h2 id="challenge-title" className="turn-label">
+            {formatChallengePerformer(challengeTeam, challengeTeamRole)}{' '}
+            {asksForAnswers ? `braucht ${goal}` : `muss ${goal} schaffen`}
+          </h2>
+          {challengeTeamRole ? (
+            <p className="round-meta">
+              {formatChallengeRoleContext(challengeTeam, challengeTeamRole)}
+              {!challengeFacingTeam && judgingTeam && <> · <strong>{judgingTeam.name} zählt mit</strong></>}
+            </p>
+          ) : null}
+          <p className="round-meta">{question.text}</p>
+          <QuestionGuidance question={question} showRules={!reviewAnswers} />
+          {challengeState?.drawingCategory ? (
+            <p className="drawing-category-callout">
+              <span>Zeichen-Kategorie</span>
+              <strong>{challengeState.drawingCategory}</strong>
+            </p>
+          ) : null}
+          <ChallengeIllustration question={question} />
+          {riskJoker}
+        </div>
         {challengeState?.status === 'running' ? (
           <div className="challenge-running-indicator" role="status">
             <span aria-hidden="true" />
@@ -211,13 +216,10 @@ export function ChallengeScreen({
                     {challengeState.count} / {biddingState.currentBid}
                   </p>
                 </div>
-                {question.type === 'count' && question.category !== 'koerperlich' ? (
+                {reviewAnswers ? (
                   <div className="challenge-review__answer-rules">
-                    <p className="challenge-review__hint">
-                      Antworten gemeinsam prüfen: passend, unterschiedlich und nach dem
-                      Fragetext gezählt.
-                    </p>
-                    <AnswerRules />
+                    <p className="challenge-review__hint">Prüft gemeinsam, was zählt.</p>
+                    <AnswerRules specialRule={question.answerRules} />
                   </div>
                 ) : null}
                 <div className="challenge-review__stepper" aria-label="Zählwert anpassen">

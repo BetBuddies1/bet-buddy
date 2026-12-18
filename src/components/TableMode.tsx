@@ -1,34 +1,5 @@
-import { getCategoryLabel } from '../game/categories';
 import { formatBiddingTurnLabel, type TeamRoundRole } from '../game/formatters';
-import type { Question, Team } from '../game/types';
-import { DrawingCategory } from './DrawingCategory';
-import { QuestionGuidance } from './QuestionGuidance';
-
-export function QuestionTablePanel({
-  className,
-  currentRound,
-  drawingCategory,
-  question,
-  roundCount,
-}: {
-  className: string;
-  currentRound: number;
-  drawingCategory?: string;
-  question: Question;
-  roundCount: number;
-}) {
-  return (
-    <div className={`table-question-panel ${className}`} aria-hidden={className === 'is-opponent'}>
-      <p className="eyebrow">Runde {currentRound} von {roundCount}</p>
-      <p className="table-question-text">{question.text}</p>
-      <QuestionGuidance question={question} />
-      <DrawingCategory category={drawingCategory} />
-      <p className="round-meta">
-        {getCategoryLabel(question.category)} · {question.timeLimit} Sekunden
-      </p>
-    </div>
-  );
-}
+import type { Team } from '../game/types';
 
 export function TableSideControls({ className, team, role, actions }: {
   className: string;

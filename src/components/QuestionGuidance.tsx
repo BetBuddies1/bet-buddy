@@ -1,43 +1,46 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import type { Question } from '../game/types';
 
-function BidRules({ rules }: { rules: string }) {
+type IntroSide = 'other' | 'starter';
+
+function CountingRules({ rules, side }: { rules: string; side?: IntroSide }) {
+  const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   return <>
     <button className="bid-rule-button" type="button" aria-haspopup="dialog"
-      onClick={() => dialog.current?.showModal()} aria-label="Was zählt?">
+      onClick={() => dialog.current?.showModal()} aria-label={side === 'other' ? 'Was zählt? (Gegenseite)' : 'Was zählt?'}>
       <span>Was zählt?</span><b aria-hidden="true">i</b>
     </button>
-    <dialog className="bid-rules" ref={dialog} aria-labelledby="bid-rule-title">
-      <h3 id="bid-rule-title">Was zählt?</h3>
+    <dialog className="bid-rules" ref={dialog} aria-labelledby={titleId}>
+      <h3 id={titleId}>Was zählt?</h3>
       <p>{rules}</p>
-      <button type="button" className="primary-action" onClick={() => dialog.current?.close()}>Zurück zum Gebot</button>
+      <button type="button" className="primary-action" onClick={() => dialog.current?.close()}>{side ? 'Zurück zur Frage' : 'Zurück zum Gebot'}</button>
     </dialog>
   </>;
 }
 
-export function QuestionGuidance({ question, compact = false }: { question: Question; compact?: boolean }) {
+export function QuestionGuidance({ question, compact = false, introSide, showRules = true }: {
+  question: Question; compact?: boolean; introSide?: IntroSide; showRules?: boolean;
+}) {
   const hasExample = question.type === 'count' && question.category !== 'koerperlich' && question.exampleAnswer;
-  if (!hasExample && !question.answerRules) return null;
+  const rules = showRules && question.answerRules;
+  if (!hasExample && !rules) return null;
 
   return (
     <div className="question-guidance">
-      {hasExample && compact ? (
-        <p className="bid-exclusion">
-          <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <circle cx="10" cy="10" r="8" /><path d="m4 4 12 12" />
-          </svg>
-          <span>„{question.exampleAnswer}“ zählt nicht<span className="visually-hidden">, auch nicht unter anderem Namen</span></span>
-        </p>
-      ) : hasExample ? (
-        <p className="question-example">
-          <span>Beispiel: </span><strong>{question.exampleAnswer}</strong>
-          <span className="question-example__exclusion">Zählt nicht – auch nicht unter anderem Namen.</span>
+      {hasExample ? (
+        <p className="question-example" aria-hidden={introSide === 'other'}>
+          <span className="question-example__label">Beispielantwort</span>{' '}
+          <strong>„{question.exampleAnswer}“</strong>
+          <span className="question-example__rule">
+            Schon vorgegeben, daher {question.scoring === 'airport' ? 'keine Punkte' : 'kein Treffer'}.
+            <span className={compact ? 'visually-hidden' : undefined}> Das gilt auch für andere Bezeichnungen.</span>
+          </span>
         </p>
       ) : null}
-      {question.answerRules && (compact && question.type === 'count'
-        ? <BidRules rules={question.answerRules} />
-        : <p className="question-answer-rule">{question.answerRules}</p>)}
+      {rules && (compact && question.type === 'count'
+        ? <CountingRules rules={rules} side={introSide} />
+        : <p className="question-answer-rule" aria-hidden={introSide === 'other'}>{rules}</p>)}
     </div>
   );
 }

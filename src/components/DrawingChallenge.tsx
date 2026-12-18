@@ -64,6 +64,11 @@ export function DrawingChallenge({
   ));
   const [limit] = useState(pendingPrompts.length);
   const seen = useRef(new Set<string>());
+  // Reading or exchanging a word does not mean it reached the canvas.
+  const [attempted, setAttempted] = useState(() => new Set<string>(challengeState.status === 'running' ? pendingPrompts.slice(0, 1) : []));
+  // The direct result preview has no preceding gameplay to populate this set.
+  const [previewResult] = useState(() => __BB_DEV__ && challengeState.status === 'review');
+  const correctionLimit = previewResult ? currentBid : attempted.size;
   const [drawingNumber, setDrawingNumber] = useState(0);
   const [promptPhase, setPromptPhase] = useState<'hidden' | 'revealed' | 'countdown' | 'drawing'>(() =>
     challengeState.status === 'running' ? 'drawing' : 'hidden',
@@ -121,6 +126,7 @@ export function DrawingChallenge({
   }
 
   function changePromptPhase(phase: typeof promptPhase) {
+    if (phase === 'drawing' && currentPrompt) setAttempted(words => new Set(words).add(currentPrompt));
     phaseRef.current = phase;
     setPromptPhase(phase);
   }
@@ -224,11 +230,16 @@ export function DrawingChallenge({
       <div className="drawing-challenge__table" inert={infoSide !== null} aria-hidden={infoSide !== null ? true : undefined}>
       {isReview ? (
         <TableResult title={`${challengeTeam?.name ?? drawer} · Zeichnen`}
-          count={challengeState.count} target={currentBid} limit={limit}
-          label={`${challengeState.count} von ${currentBid} Begriffen erraten`} increaseLabel="Erraten +1"
-          onIncrease={onIncrease} onDecrease={onDecrease} onConfirm={() => onConfirm([...seen.current])}>
+          count={challengeState.count} target={currentBid}
+          label={`${challengeState.count} von ${currentBid} Begriffen erraten`}
+          onConfirm={() => onConfirm([...seen.current])}>
           {riskJoker}
           {exhausted && challengeState.count === limit && <p>Alle Begriffe erraten!</p>}
+          <div className="table-result__edit">
+            <p>{correctionLimit === 1 ? '1 Begriff gespielt' : `${correctionLimit} Begriffe gespielt`} · Treffer prüfen</p>
+            <button type="button" className="secondary-action" onClick={onDecrease} disabled={challengeState.count === 0}>−1</button>
+            <button type="button" className="secondary-action" onClick={onIncrease} disabled={challengeState.count >= correctionLimit}>Erraten +1</button>
+          </div>
         </TableResult>
       ) : <>
       {isDrawing && <section className="drawing-side drawing-side--judge" aria-label={`${judges} zählt mit`}>

@@ -47,7 +47,9 @@ export function RulesScreen({
           <p>
             Wer zuletzt gepasst hat, übernimmt den Zähler.
             Ihr zählt mit dem Tracker mit und prüft die Antworten gemeinsam. Korrigiert
-            bei Bedarf den Zähler und bestätigt das Ergebnis. Die App vergibt die Punkte.
+            bei Bedarf den Zähler und bestätigt das Ergebnis. Bei Flaggen, Pantomime und Umschreiben
+            könnt ihr dafür die gespielten Karten aufklappen und einzelne Treffer ändern.
+            Die App vergibt die Punkte.
             Bei Gleichstand im Finale können die führenden Teams ein Stechen spielen.
             Jedes Team gibt seinen Tipp verdeckt ein. Erst wenn alle fertig sind, löst ihr gemeinsam auf.
             Wer die Anzahl grüner Punkte am besten schätzt, bekommt den entscheidenden Punkt.

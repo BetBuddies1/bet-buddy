@@ -102,7 +102,7 @@ const questionBank: Question[] = [
 
   // Wörter & Namen
   q("woerter-namen", "q-allgemeinwissen-griechisches-alphabet", "Wie viele Buchstaben des griechischen Alphabets kann dein Buddy nennen?", 30, "count", { maxAnswers: 23 }),
-  q("woerter-namen", "q-kreativ-alphabet-rueckwaerts", "Wie viele Buchstaben kann dein Buddy rückwärts im Alphabet nennen?", 30, "count", { maxAnswers: 25, answerRules: "Z ist das ausgeschlossene Beispiel. Beginne bei Y und nenne die Buchstaben lückenlos rückwärts bis A. Umlaute und ß zählen nicht." }),
+  q("woerter-namen", "q-kreativ-alphabet-rueckwaerts", "Wie viele Buchstaben kann dein Buddy rückwärts im Alphabet nennen?", 30, "count", { maxAnswers: 25, answerRules: "Z ist schon als Beispiel vorgegeben. Beginne bei Y und nenne die Buchstaben lückenlos rückwärts bis A. Umlaute und ß zählen nicht." }),
   q("woerter-namen", "candidate-allgemeinwissen-emoji-zeichen", "Wie viele Emoji-Zeichen kann dein Buddy nennen oder beschreiben?"),
   q("woerter-namen", "candidate-allgemeinwissen-gefuehle", "Wie viele Gefühle kann dein Buddy nennen?"),
   q("woerter-namen", "candidate-allgemeinwissen-maennliche-vornamen", "Wie viele männliche Vornamen kann dein Buddy nennen?", 30, "count", { topicFamily: "vornamen" }),
@@ -206,7 +206,7 @@ const questionBank: Question[] = [
   q("welt-orte", "q-geographie-stadtstaaten", "Wie viele deutsche Stadtstaaten kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte", maxAnswers: 2 }),
   q("welt-orte", "q-geographie-hauptstaedte-europa", "Wie viele europäische Hauptstädte kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte" }),
   q("welt-orte", "q-geschichte-feiertage-deutschland", "Wie viele Feiertage in Deutschland kann dein Buddy nennen?"),
-  q("welt-orte", "q-geographie-flughaefen", "Wie viele Punkte schafft dein Buddy beim Nennen von Flughäfen weltweit?", 30, "count", { scoring: "airport", answerRules: "Kürzel UND Stadt zusammen: 1 Punkt. Vollständiger Flughafenname: 2 Punkte. Je Flughafen höchstens 2 Punkte; späteres Vervollständigen gibt nur den fehlenden Punkt. Der Beispielflughafen zählt in keiner Namensform." }),
+  q("welt-orte", "q-geographie-flughaefen", "Wie viele Punkte schafft dein Buddy beim Nennen von Flughäfen weltweit?", 30, "count", { scoring: "airport", answerRules: "Kürzel UND Stadt bringen 1 Punkt, ein vollständiger Flughafenname 2. Ergänzen bringt nur +1. Je Flughafen höchstens 2 Punkte. Der vorgegebene Flughafen bringt in keiner Namensform Punkte." }),
   q("welt-orte", "q-geographie-fluesse-deutschland", "Wie viele Flüsse in Deutschland kann dein Buddy nennen?", 30, "count", { topicFamily: "fluesse" }),
   q("welt-orte", "q-geographie-fluesse", "Wie viele Flüsse kann dein Buddy nennen?", 30, "count", { topicFamily: "fluesse" }),
   q("welt-orte", "candidate-geographie-fortbewegung-land", "Wie viele Fortbewegungsmittel an Land kann dein Buddy nennen?"),
@@ -221,7 +221,7 @@ const questionBank: Question[] = [
   q("welt-orte", "q-geographie-laender-asien", "Wie viele Länder in Asien kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "q-geographie-laender-europa", "Wie viele Länder in Europa kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "q-geographie-laender-suedamerika", "Wie viele Länder in Südamerika kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
-  q("flaggen", "q-geographie-flagge-rot", "Wie viele europäische Nationalflaggen erkennt dein Buddy in 30 Sekunden?", 30, "flags"),
+  q("flaggen", "q-geographie-flagge-rot", "Wie viele europäische Nationalflaggen erkennt dein Buddy?", 30, "flags"),
   q("welt-orte", "q-geographie-laender", "Wie viele Länder kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "q-geographie-laender-a", "Wie viele Länder mit dem Anfangsbuchstaben A kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "review-geographie-laender-b", "Wie viele Länder mit dem Anfangsbuchstaben B kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
@@ -266,7 +266,7 @@ const questionBank: Question[] = [
   q("natur-wissen", "candidate-allgemeinwissen-organe", "Wie viele Organe des menschlichen Körpers kann dein Buddy nennen?"),
   q("natur-wissen", "q-allgemeinwissen-planeten-zwergplaneten", "Wie viele Planeten oder Zwergplaneten kann dein Buddy nennen?"),
   q("natur-wissen", "q-allgemeinwissen-sternbilder", "Wie viele Sternbilder kann dein Buddy nennen?"),
-  q("natur-wissen", "q-allgemeinwissen-sternzeichen", "Wie viele Sternzeichen kann dein Buddy nennen?", 30, "count", { maxAnswers: 11, answerRules: "Die zwölf westlichen Tierkreiszeichen zählen. Das gezeigte Beispiel ist ausgeschlossen." }),
+  q("natur-wissen", "q-allgemeinwissen-sternzeichen", "Wie viele Sternzeichen kann dein Buddy nennen?", 30, "count", { maxAnswers: 11, answerRules: "Eines der zwölf westlichen Tierkreiszeichen ist als Beispiel vorgegeben. Nennt die übrigen elf." }),
   q("natur-wissen", "candidate-allgemeinwissen-vogelarten", "Wie viele Vogelarten kann dein Buddy nennen?"),
 
   // Sport & Freizeit
@@ -354,12 +354,12 @@ const questionBank: Question[] = [
   q("geschichte-kultur", "q-geschichte-antike-kulturen", "Wie viele antike Kulturen kann dein Buddy nennen?"),
   q("geschichte-kultur", "q-geschichte-autoren", "Wie viele Autorinnen oder Autoren kann dein Buddy nennen?", 30, "count", { topicFamily: "literaturpersonen" }),
   q("geschichte-kultur", "q-geschichte-burgen-schloesser", "Wie viele bekannte Burgen oder Schlösser kann dein Buddy nennen?", 30, "count", { topicFamily: "bauwerke" }),
-  q("geschichte-kultur", "q-allgemeinwissen-erfindungen", "Wie viele technische Erfindungen kann dein Buddy nennen?", 30, "count", { answerRules: "Erfundene Geräte und Verfahren zählen, etwa auch medizinische Geräte. Naturphänomene allein zählen nicht: Strom ist keine Erfindung. Ultraschall akzeptieren wir als Kurzform für ein Ultraschallgerät oder -verfahren. Marken und Modelle derselben Erfindung zählen nicht zusätzlich." }),
+  q("geschichte-kultur", "q-allgemeinwissen-erfindungen", "Wie viele technische Erfindungen kann dein Buddy nennen?", 30, "count", { answerRules: "Geräte und Verfahren zählen, auch medizinische. „Ultraschall“ steht für das Gerät oder Verfahren. Naturphänomene wie Strom zählen nicht. Je Erfindung nur ein Treffer, unabhängig von Marke und Modell." }),
   q("geschichte-kultur", "q-geschichte-schlachten", "Wie viele historische Schlachten kann dein Buddy nennen?", 30, "count", { topicFamily: "historische-konflikte", answerRules: "Einzelne benannte Schlachten zählen. Ganze Kriege gehören zur eigenen Kriegsfrage." }),
   q("geschichte-kultur", "q-geschichte-buecher", "Wie viele berühmte Bücher kann dein Buddy nennen?"),
   q("geschichte-kultur", "q-geschichte-entdeckende", "Wie viele berühmte Entdeckerinnen oder Entdecker kann dein Buddy nennen?"),
   q("geschichte-kultur", "q-geschichte-malende", "Wie viele berühmte Malerinnen oder Maler kann dein Buddy nennen?"),
-  q("geschichte-kultur", "q-geschichte-wissenschaft-erfindung", "Wie viele berühmte Personen aus Wissenschaft oder Erfindung kann dein Buddy nennen?", 30, "count", { topicFamily: "wissenschaftspersonen" }),
+  q("geschichte-kultur", "q-geschichte-wissenschaft-erfindung", "Wie viele bekannte Forscher oder Erfinder kann dein Buddy nennen?", 30, "count", { topicFamily: "wissenschaftspersonen" }),
   q("geschichte-kultur", "candidate-allgemeinwissen-braeuche", "Wie viele Bräuche kann dein Buddy nennen?"),
   q("geschichte-kultur", "q-geschichte-bundeskanzler", "Wie viele deutsche Bundeskanzlerinnen oder Bundeskanzler kann dein Buddy nennen?", 30, "count", { topicFamily: "politikpersonen" }),
   q("geschichte-kultur", "q-geschichte-deutsche-dichtende", "Wie viele deutsche Dichterinnen oder Dichter kann dein Buddy nennen?", 30, "count", { topicFamily: "literaturpersonen" }),
@@ -378,8 +378,8 @@ const questionBank: Question[] = [
   q("geschichte-kultur", "q-geschichte-us-praesidenten", "Wie viele US-Präsidenten kann dein Buddy nennen?", 30, "count", { topicFamily: "politikpersonen" }),
 
   // Spiele & Kreativität
-  q("umschreiben", "q-kreativ-umschreiben", "Wie viele Begriffe kann dein Buddy in 60 Sekunden erklären, ohne die drei verbotenen Wörter zu sagen?", 60, "describe", { answerRules: "Nur Worte. Der Begriff, seine Bestandteile und die drei Sperrwörter sind tabu." }),
-  q("pantomime", "q-kreativ-pantomime", "Wie viele Alltagsszenen kann dein Buddy in 60 Sekunden so vorspielen, dass sein Team sie errät?", 60, "pantomime", { answerRules: "Nur Mimik und Gesten. Es reicht, die Handlung sinngemäß zu erraten." }),
+  q("umschreiben", "q-kreativ-umschreiben", "Wie viele Begriffe kann dein Buddy dir erklären?", 60, "describe", { answerRules: "Nur Worte. Der Begriff, seine Bestandteile und die drei Sperrwörter sind tabu." }),
+  q("pantomime", "q-kreativ-pantomime", "Wie viele Szenen errätst du, wenn dein Buddy sie vorspielt?", 60, "pantomime", { answerRules: "Nur Mimik und Gesten. Es reicht, die Handlung sinngemäß zu erraten." }),
   q("spiele-kreativitaet", "q-allgemeinwissen-brettspiele", "Wie viele Brettspiele kann dein Buddy nennen?", 30, "count", { topicFamily: "tischspiele" }),
   q("spiele-kreativitaet", "candidate-spiele-kreativitaet-bastelmaterial", "Wie viele Dinge, die man zum Basteln braucht, kann dein Buddy nennen?"),
   q("spiele-kreativitaet", "q-allgemeinwissen-kartenspiele", "Wie viele Kartenspiele kann dein Buddy nennen?", 30, "count", { topicFamily: "tischspiele" }),
@@ -391,7 +391,7 @@ const questionBank: Question[] = [
   q("spiele-kreativitaet", "candidate-spiele-kreativitaet-wuerfelspiele", "Wie viele Würfelspiele kann dein Buddy nennen?", 30, "count", { topicFamily: "tischspiele" }),
 
   // Zeichnen
-  q("zeichnen", "q-kreativ-zeichnen-kategorie", "Wie viele Begriffe aus der gezogenen Zeichen-Kategorie kann dein Buddy in 1 Minute so zeichnen, dass sein Team sie errät?", 60, "drawing", { drawingPrompt: "category" }),
+  q("zeichnen", "q-kreativ-zeichnen-kategorie", "Wie viele Begriffe errätst du, wenn dein Buddy zeichnet?", 60, "drawing", { drawingPrompt: "category" }),
 
   // Körperliche Challenges
   q("koerperlich", "q-koerperlich-hampelmaenner", "Wie viele Hampelmänner schafft dein Buddy in 30 Sekunden?"),

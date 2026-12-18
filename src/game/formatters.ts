@@ -18,22 +18,8 @@ export function getInitialChallengeSeconds(question: Question, currentBid: numbe
 }
 
 export function formatChallengeGoal(currentBid: number, question: Question) {
-  if (question.scoring === 'airport') return `${currentBid} ${currentBid === 1 ? 'Punkt' : 'Punkte'}`;
-  if (question.type === 'flags') return `${currentBid} ${currentBid === 1 ? 'Flagge' : 'Flaggen'}`;
-  if (question.type === 'pantomime') return `${currentBid} ${currentBid === 1 ? 'Szene' : 'Szenen'}`;
-  if (question.type === 'duration') {
-    return formatSeconds(currentBid);
-  }
-
-  if (question.type === 'drawing' || question.type === 'describe') {
-    return `${currentBid} ${currentBid === 1 ? 'Begriff' : 'Begriffe'}`;
-  }
-
-  if (question.type === 'streak') {
-    return `${currentBid} ${currentBid === 1 ? 'Treffer' : 'Treffer'} in Folge`;
-  }
-
-  return String(currentBid);
+  const { value, unit } = getBidAmountDisplay(currentBid, question);
+  return unit ? `${value} ${unit}` : value;
 }
 
 export function getBidAmountDisplay(currentBid: number, question: Question) {
@@ -63,7 +49,7 @@ export function getBidAmountDisplay(currentBid: number, question: Question) {
 
   return {
     value: currentBid.toString(),
-    unit: null,
+    unit: question.category === 'koerperlich' ? null : currentBid === 1 ? 'Antwort' : 'Antworten',
   };
 }
 
@@ -79,20 +65,10 @@ export function formatChallengeTimer(question: Question, challengeState: Challen
   return `Timer: ${formatSeconds(challengeState.secondsLeft)}`;
 }
 
-export function formatRoundTimeLimit(question: Question) {
-  if (question.type === 'flags') {
-    return `${question.timeLimit} Sekunden Ratezeit`;
-  }
-
-  if (question.type === 'duration') {
-    return 'Einsatz zählt';
-  }
-
-  if (question.type === 'streak') {
-    return 'Ohne Timer';
-  }
-
-  return `${question.timeLimit} Sekunden`;
+export function formatCompactRoundTime(question: Question) {
+  if (question.type === 'duration') return 'Einsatz zählt';
+  if (question.type === 'streak') return 'Ohne Timer';
+  return question.timeLimit + (question.type === 'flags' ? ' s Ratezeit' : ' s');
 }
 
 export function formatChallengeProgress(
@@ -119,14 +95,6 @@ export function formatChallengeProgress(
 
 export function formatSeconds(seconds: number) {
   return `${seconds} ${seconds === 1 ? 'Sekunde' : 'Sekunden'}`;
-}
-
-export function formatQuestionSkipAction(team: Team | undefined) {
-  if (team === undefined) {
-    return 'Frage überspringen';
-  }
-
-  return `Frage überspringen (${team.name})`;
 }
 
 export function formatIncreaseTrackerLabel(question: Question) {
@@ -240,8 +208,8 @@ export function formatChallengeRoleContext(team: Team | undefined, role: TeamRou
   return `${role.bidder.name} hat für ${team?.name ?? 'das Team'} geboten`;
 }
 
-export function formatBidStatus(holdingTeam: Team) {
-  return `${holdingTeam.name} hält den Einsatz`;
+export function formatBidStatus(holdingTeam: Team, atLimit: boolean) {
+  return atLimit ? `${holdingTeam.name} bietet das Maximum` : `${holdingTeam.name} hält den Einsatz`;
 }
 
 export function getSoleWinningTeam(teams: Team[]) {

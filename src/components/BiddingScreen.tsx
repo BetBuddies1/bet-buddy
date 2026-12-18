@@ -1,5 +1,5 @@
 import { getCategoryLabel } from '../game/categories';
-import { formatBidStatus, formatRoundTimeLimit, getBidAmountDisplay, type TeamRoundRole } from '../game/formatters';
+import { formatBidStatus, formatCompactRoundTime, type TeamRoundRole } from '../game/formatters';
 import type { BiddingState, Question, Team } from '../game/types';
 import { BidDisplay } from './BidDisplay';
 import { DrawingCategory } from './DrawingCategory';
@@ -17,7 +17,6 @@ type BiddingScreenProps = {
   activeTeamCanRaiseBid: boolean;
   biddingState: ActiveBiddingState;
   drawingCategory?: string;
-  maximumBid?: number;
   onEndBidTurn: () => void;
   onPassBid: () => void;
   onRaiseBid: () => void;
@@ -36,7 +35,6 @@ export function BiddingScreen({
   activeTeamCanRaiseBid,
   biddingState,
   drawingCategory,
-  maximumBid,
   onEndBidTurn,
   onPassBid,
   onRaiseBid,
@@ -49,13 +47,9 @@ export function BiddingScreen({
   const activeTeam = teamById.get(biddingState.activeTeamId);
   const holdingTeam =
     biddingState.highestBidTeamId !== null ? teamById.get(biddingState.highestBidTeamId) : undefined;
-  const bidLimitMessage = maximumBid !== undefined && !activeTeamCanRaiseBid
-    ? `Maximal ${maximumBid} ${getBidAmountDisplay(maximumBid, question).unit ?? 'Antworten'} verfügbar`
-    : undefined;
+  const atLimit = !activeTeamCanRaiseBid;
 
   const highlightRaise = activeTeamCanRaiseBid && !activeTeamCanEndBidTurn;
-  const time = question.type === 'duration' || question.type === 'streak'
-    ? formatRoundTimeLimit(question) : question.timeLimit + (question.type === 'flags' ? ' s Ratezeit' : ' s');
   const facesOpponent = usesTableMode && biddingState.activeTeamId === teams[1]?.id;
   const actions = (
     <div className="table-side-actions">
@@ -102,7 +96,7 @@ export function BiddingScreen({
                   strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
                 </svg>
-                {time}
+                {formatCompactRoundTime(question)}
               </span>
             </div>
             <h2>{question.text}</h2>
@@ -111,8 +105,7 @@ export function BiddingScreen({
           </div>
           <div className="bid-offer">
             <BidDisplay currentBid={biddingState.currentBid} question={question}
-              statusText={holdingTeam ? formatBidStatus(holdingTeam) : undefined} />
-            {bidLimitMessage && <p className="bid-limit" role="status">{bidLimitMessage}</p>}
+              statusText={holdingTeam ? formatBidStatus(holdingTeam, atLimit) : undefined} />
             {jokerAvailable !== undefined && (
               <div className="bid-stakes">
                 {activeTeamCanEndBidTurn && jokerAvailable ? (
@@ -130,9 +123,10 @@ export function BiddingScreen({
                       </svg>
                       Risikojoker · 2 Punkte
                     </b>
-                    <span>Überbieten hebt den Joker auf</span>
+                    <span>{atLimit ? 'Der Joker bleibt gesetzt' : 'Überbieten hebt den Joker auf'}</span>
                   </div>
-                ) : !jokerAvailable ? <p>Euer Joker ist verbraucht</p> : null}
+                ) : !jokerAvailable ? <p>Euer Joker ist verbraucht</p>
+                  : !atLimit ? <p>Nach dem Erhöhen könnt ihr den Joker setzen.</p> : null}
               </div>
             )}
           </div>

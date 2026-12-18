@@ -164,18 +164,104 @@ test('drawing handoff and bounded reading break work through F2 and the score co
   await expect(phone.getByText('Team Fuchs bekommt 1 Punkt.')).toBeVisible();
 });
 
+test('drawing intro shows the shared topic on both sides without disclosing a prompt', async ({ page }) => {
+  await page.setViewportSize({ width: 384, height: 876 });
+  await page.goto('?scene=drawing-intro');
+  await expect(page.locator('.intro-topic')).toHaveText(['Tiere', 'Tiere']);
+  await expect(page.getByRole('heading', { name: 'Tiere' })).toHaveCount(1);
+  await expect(page.getByText('Team Fuchs beginnt')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Frage überspringen' })).toHaveCount(0);
+  await expect(page.locator('main')).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Einsatzrunde starten' }).tap();
+  await expect(page.locator('.drawing-round-category')).toContainText('Tiere');
+  await expect(page.locator('[aria-label="Geheimer Zeichenbegriff"]')).toHaveCount(0);
+});
+
+test('food drawing keeps the topic through bidding and counts only prompts that reached the canvas', async ({ page }) => {
+  await page.goto('?scene=drawing-food');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(page.getByRole('heading', { name: 'Essen' })).toBeVisible();
+  await button('Einsatzrunde starten').tap();
+  await expect(page.locator('.drawing-round-category')).toContainText('Essen');
+  await button('Passen').tap();
+  await button('Begriff anzeigen').tap();
+  const prompt = page.getByLabel('Geheimer Zeichenbegriff');
+  const first = await prompt.innerText();
+  await button('Begriff tauschen · 1×').tap();
+  await expect(prompt).not.toHaveText(first);
+  await button('Verdecken & Countdown starten').tap();
+  await button('Sofort loszeichnen').tap();
+  await button('Zeichenregeln öffnen').tap();
+  await button('Zeichnen beenden & prüfen').tap();
+  await button('Erraten +1').tap();
+  await expect(button('Erraten +1')).toBeDisabled();
+  await expect(page.getByText('Ziel erreicht')).toBeVisible();
+});
+
+test('airport scoring and corrections stay in reach on a small phone with a joker', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('?scene=intro-rules');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  for (const step of ['Einsatzrunde starten', 'Einsatz +1', 'Risikojoker', 'Weitergeben', 'Passen']) {
+    await button(step).tap();
+  }
+  await expect(page.getByRole('heading', { name: /braucht 2 Punkte/ })).toBeVisible();
+  await expect(page.locator('.question-answer-rule')).toContainText('höchstens 2 Punkte');
+  await button('Challenge starten').tap();
+  await expect(page.locator('.challenge-panel')).toBeInViewport({ ratio: 1 });
+  await button('Vollständiger Name +2').tap();
+  await button('Auswertung prüfen').tap();
+  await expect(page.locator('.challenge-panel')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.challenge-review__score')).toHaveText('2 / 2');
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect(page.locator('.challenge-panel')).toBeInViewport({ ratio: 1 });
+  const rules = page.locator('.answer-rules summary');
+  await rules.tap();
+  await expect(page.locator('.answer-rules__content')).toContainText('höchstens 2 Punkte');
+  await rules.tap();
+  await button('-1 Punkt').tap();
+  await expect(page.locator('.challenge-review__score')).toHaveText('1 / 2');
+  await button('+1 Punkt').tap();
+  await button('Ergebnis bestätigen').tap();
+  await expect(page.getByText('Team Blitz bekommt 2 Punkte.')).toBeVisible();
+});
+
+test('both sides can check a scoring rule and the team that starts gets the controls', async ({ page }) => {
+  await page.setViewportSize({ width: 384, height: 876 });
+  await page.goto('?scene=intro-rules');
+  const stage = page.locator('.round-preview');
+  await expect(stage).toBeInViewport({ ratio: 1 });
+  await expect(stage.locator('.intro-start')).toHaveText('Team Blitz beginnt');
+  await expect(stage.locator('.question-example strong')).toHaveText(['„Berlin Brandenburg (BER)“', '„Berlin Brandenburg (BER)“']);
+  await expect(stage.locator('.question-example__rule').last()).toContainText('Schon vorgegeben, daher keine Punkte.');
+  const start = page.getByRole('button', { name: 'Einsatzrunde starten' });
+  const before = await start.boundingBox();
+  expect(before!.y).toBeLessThan(200);
+  for (const [index, flipped] of [false, true].entries()) {
+    const side = stage.locator('.intro-face').nth(index);
+    await side.getByRole('button', { name: /Was zählt/ }).tap();
+    const modal = page.getByRole('dialog');
+    await expect(modal).toContainText('vollständiger Flughafenname');
+    expect(await modal.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a < 0)).toBe(flipped);
+    await modal.getByRole('button', { name: 'Zurück zur Frage' }).tap();
+  }
+  await page.getByRole('button', { name: 'Frage überspringen' }).tap();
+  await expect(stage.locator('.intro-question').last()).not.toContainText('Flughäfen');
+  expect(await start.boundingBox()).toEqual(before);
+  await start.tap();
+  await expect(page.locator('.is-opponent .table-side-actions')).toBeInViewport({ ratio: 1 });
+});
+
 test('both table edges and the main actions fit on phones', async ({ page }) => {
   await page.goto('?scene=intro');
   const scenes = page.getByLabel('Spielzustand');
   for (const [width, height] of [[384, 876], [360, 640], [667, 375]]) {
     await page.setViewportSize({ width, height });
-    if (width < height) {
-      for (const value of ['intro', 'bidding']) {
-        await scenes.selectOption(value);
-        await expect(page.getByRole('main')).toBeInViewport({ ratio: 1 });
-        await expect(page.locator('.is-opponent')).toBeInViewport({ ratio: 1 });
-        await expect(page.locator(value === 'intro' ? '.round-intro-actions' : '.table-side-controls').last()).toBeInViewport({ ratio: 1 });
-      }
+    for (const value of ['intro', 'drawing-intro', 'intro-rules', 'bidding']) {
+      await scenes.selectOption(value);
+      await expect(page.getByRole('main')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.is-opponent')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(value === 'bidding' ? '.table-side-controls' : '.round-intro-actions').last()).toBeInViewport({ ratio: 1 });
     }
     for (const value of ['flags', 'mime', 'describe', 'sketch-result', 'secret']) {
       await scenes.selectOption(value);
@@ -210,7 +296,7 @@ test('S25+ party mix plays all five games and three questions through to the fin
   await button('Spiel starten').click();
   const categories: string[] = [];
   for (let i = 0; i < 8; i++) {
-    const category = await phone.locator('.round-meta-line strong').first().innerText();
+    const category = await phone.locator('.intro-meta strong').first().innerText();
     categories.push(category);
     await button('Einsatzrunde starten').click();
     if (category === 'Umschreiben') {
@@ -256,6 +342,31 @@ test('S25+ party mix plays all five games and three questions through to the fin
   expect(errors).toEqual([]);
 });
 
+test('raising a drawing bid and setting the joker keep the question, token and controls stationary', async ({ page }) => {
+  for (const [width, height] of [[740, 1060], [320, 568], [667, 375]]) {
+    const preview = width === 740;
+    await page.setViewportSize({ width, height });
+    await page.goto('?scene=drawing-food' + (preview ? '&device=s25plus' : ''));
+    const game = preview ? page.frameLocator('iframe') : page;
+    const button = (name: string) => game.getByRole('button', { name, exact: true });
+    await button('Einsatzrunde starten').tap();
+    const geometry = () => game.locator('.bid-question, .bid-token, .bid-holder, .bid-stakes, .table-side-actions')
+      .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+    await expect(game.locator('.bid-stage')).toBeInViewport({ ratio: 1 });
+    const before = await geometry();
+    expect(before).toHaveLength(5);
+    await expect(button('Risikojoker')).toHaveCount(0);
+    await button('Einsatz +1').tap();
+    await expect(button('Risikojoker')).toBeVisible();
+    expect(await geometry()).toEqual(before);
+    await button('Risikojoker').tap();
+    await expect(button('Risikojoker')).toHaveAttribute('aria-pressed', 'true');
+    expect(await geometry()).toEqual(before);
+    await button('Einsatz +1').tap();
+    expect(await geometry()).toEqual(before);
+  }
+});
+
 test('countering a nine-answer joker keeps both choices in reach and hands over to the opposite side', async ({ page }) => {
   await page.goto('?scene=bid-counter');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -266,7 +377,8 @@ test('countering a nine-answer joker keeps both choices in reach and hands over 
     await page.getByLabel('Spielzustand').selectOption('bid-counter');
     await expect(stage).toBeInViewport({ ratio: 1 });
     await expect(stage.locator('h2')).toHaveText('Wie viele Bands kann dein Buddy nennen?');
-    await expect(stage.locator('.bid-exclusion')).toContainText('„Queen“ zählt nicht');
+    await expect(stage.locator('.question-example')).toContainText('Beispielantwort „Queen“');
+    await expect(stage.locator('.question-example__rule')).toContainText('Schon vorgegeben, daher kein Treffer.');
     await expect(stage.locator('.bid-token strong')).toHaveText('9');
     await expect(stage.locator('.table-bid-unit')).toHaveText('Antworten');
     await expect(stage.locator('.bid-counter')).toContainText('Risikojoker · 2 Punkte');
@@ -307,10 +419,17 @@ test('S25+ keeps a drawing stake public and locked, then applies the corrected r
   await button('Begriff anzeigen').click();
   await button('Verdecken & Countdown starten').click();
   await button('Sofort loszeichnen').click();
+  for (let i = 0; i < 3; i++) {
+    await button('Erraten +1').click();
+    await button('Begriff anzeigen').click();
+    await button('Verdecken & weiterzeichnen').click();
+  }
   await button('Zeichenregeln öffnen').click();
   await button('Zeichnen beenden & prüfen').click();
   await expect(phone.getByText('Joker · +2 für Team Blitz')).toBeVisible();
-  for (let i = 0; i < 4; i++) await button('Erraten +1').click();
+  await expect(phone.getByLabel('3 von 4 Begriffen erraten')).toBeVisible();
+  await button('Erraten +1').click();
+  await expect(button('Erraten +1')).toBeDisabled();
   await expect(phone.getByText('Joker · +2 für Team Fuchs')).toBeVisible();
   await button('Ergebnis bestätigen').click();
   await expect(phone.getByText('Team Fuchs bekommt 2 Punkte.')).toBeVisible();
@@ -413,6 +532,36 @@ test('four teams narrow down to the two closest guesses before awarding a single
   await expect(phone.locator('.finale-score-line')).toHaveText('2 : 3 : 2 : 2');
 });
 
+test('flag review edits the actual cards and awards the corrected result once', async ({ page }) => {
+  await page.setViewportSize({ width: 384, height: 876 });
+  await page.goto('?scene=flags');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Challenge starten').click();
+  for (let turn = 0; turn < 4; turn++) {
+    await button('Antwort abgegeben').tap();
+    await button('Lösung ansehen').focus();
+    await page.keyboard.press('Space');
+    await button(turn ? 'Richtig +1' : 'Falsch').tap();
+  }
+  await button('Spielinfo für aktive Person').tap();
+  await button('Beenden & prüfen').tap();
+  await page.getByText('Flaggen und Länder prüfen').tap();
+  const entries = page.locator('.played-cards button');
+  // Four submitted answers and the fifth flag visible at the end.
+  await expect(entries).toHaveCount(5);
+  await expect(entries.first()).toContainText('Falsch');
+  await expect(page.getByText('1 Treffer fehlt')).toBeVisible();
+  await entries.first().tap();
+  await expect(page.getByText('Ziel erreicht')).toBeVisible();
+  await expect(entries.first()).toHaveAttribute('aria-pressed', 'true');
+  for (const [width, height] of [[360, 640], [667, 375], [384, 876]]) {
+    await page.setViewportSize({ width, height });
+    await expect(button('Ergebnis bestätigen')).toBeInViewport({ ratio: 1 });
+  }
+  await button('Ergebnis bestätigen').tap();
+  await expect(page.getByText('Team Fuchs bekommt 1 Punkt.')).toBeVisible();
+});
+
 test('pantomime hides scenes, counts once and keeps unrevealed scenes out of the review', async ({ page }) => {
   await page.setViewportSize({ width: 740, height: 1261 });
   await page.goto('?scene=mime&device=s25plus');
@@ -436,6 +585,13 @@ test('pantomime hides scenes, counts once and keeps unrevealed scenes out of the
   await expect(phone.locator('.played-cards li')).toHaveCount(1);
   await expect(phone.locator('.played-cards')).toContainText(first);
   await expect(phone.getByLabel('1 von 4 Treffern')).toBeVisible();
+  const hit = button('Treffer für ' + first);
+  await expect(hit).toHaveAttribute('aria-pressed', 'true');
+  await hit.tap();
+  await expect(phone.getByLabel('0 von 4 Treffern')).toBeVisible();
+  await hit.tap();
+  await expect(phone.getByLabel('1 von 4 Treffern')).toBeVisible();
+  await expect(button('Treffer +1')).toHaveCount(0);
 });
 
 test('Galaxy S25+ keeps a full 384 × 832 viewport and captures only the game', async ({ page }) => {

@@ -241,6 +241,24 @@ describe('DrawingChallenge', () => {
     expect(container.textContent).not.toContain('Kuh');
   });
 
+  it('only credits distinct prompts that made it to the drawing board, even after swapping', () => {
+    render();
+    click('Begriff anzeigen');
+    click('Begriff tauschen · 1×');
+    click('Verdecken & Countdown starten');
+    click('Sofort loszeichnen');
+    props.challengeState = { ...props.challengeState, status: 'running', startedAtMs: Date.now() };
+    render();
+    click('Erraten +1');
+    click('Begriff anzeigen');
+    props.challengeState = { ...props.challengeState, status: 'review', count: 1 };
+    render();
+    const plus = [...container.querySelectorAll('button')].find(item => item.textContent === 'Erraten +1');
+    expect(plus?.disabled).toBe(true);
+    expect(container.textContent).not.toContain('Pinguin');
+    expect(container.textContent).not.toContain('Schildkröte');
+  });
+
   it('records at most one result from rapid repeated taps on the same card', () => {
     render();
     startDrawing();

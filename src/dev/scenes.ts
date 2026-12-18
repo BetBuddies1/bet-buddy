@@ -9,6 +9,8 @@ import type { BiddingState, Player, Question, Team } from '../game/types';
 export const scenes = {
   home: 'Startseite',
   setup: 'Einstellungen',
+  'drawing-intro': 'Zeichnen · Rundenstart',
+  'drawing-food': 'Zeichnen · Essen',
   drawing: 'Zeichnen · direkt',
   'drawing-away': 'Zeichnen · Gegenseite',
   secret: 'Zeichnen · Begriff',
@@ -19,6 +21,7 @@ export const scenes = {
   'tie-four': 'Unentschieden · 4 Teams',
   winner: 'Sieg',
   intro: 'Frage · Tischmodus',
+  'intro-rules': 'Frage · Sonderwertung',
   bidding: 'Bieten',
   'bid-counter': 'Bieten · Joker kontern',
   joker: 'Risikojoker · Zeichnen',
@@ -59,7 +62,8 @@ export function scenario(scene: Scene): Scenario | undefined {
   const type = scene.startsWith('drawing') || scene === 'joker' || scene === 'secret' || scene === 'sketch-result' ? 'drawing'
     : scene === 'mime' ? 'pantomime'
     : scene === 'describe' || scene === 'flags' || scene === 'duration' ? scene : 'count';
-  const first = pool.find(q => scene === 'bid-counter' ? q.id === 'q-allgemeinwissen-bands'
+  const first = pool.find(q => scene === 'intro-rules' ? q.scoring === 'airport'
+    : scene === 'bid-counter' || scene === 'intro' ? q.id === 'q-allgemeinwissen-bands'
     : q.type === type && (!q.maxAnswers || q.maxAnswers >= 4))!;
   const deck = [first, ...pool.filter(q => q.id !== first.id)];
   const base = { players, teams, deck, round: 3, challenge: null, bid: null };
@@ -77,10 +81,15 @@ export function scenario(scene: Scene): Scenario | undefined {
     return { ...base, phase: 'roundScore', recap: 'Finn · 5 von 4' };
   }
   // Standard timers face the judging team, while drawing faces the performer.
-  const team = ['drawing-away', 'timer', 'timeout', 'duration', 'bid-counter'].includes(scene) ? teams[1] : teams[0];
+  const team = ['drawing-away', 'timer', 'timeout', 'duration', 'bid-counter', 'intro-rules'].includes(scene) ? teams[1] : teams[0];
   const other = team === teams[0] ? teams[1] : teams[0];
   let bid = createBiddingState(teams, first, team.id);
+  if (scene === 'drawing-intro' || scene === 'drawing-food') {
+    return { ...base, round: 1, teams: teams.map(t => ({ ...t, score: 0 })), deck: [first],
+      phase: 'roundIntro', bid, drawingCategory: scene === 'drawing-food' ? 'Essen' : 'Tiere' };
+  }
   if (scene === 'intro') return { ...base, phase: 'roundIntro', bid };
+  if (scene === 'intro-rules') return { ...base, round: 2, phase: 'roundIntro', bid };
   const amount = scene === 'bid-counter' ? 9 : type === 'duration' ? 15 : 4;
   for (let i = 1; i < amount; i++) bid = raiseBid(bid, teams, team.id);
   if (scene === 'bid-counter') bid = toggleBidJoker(bid, first, true, []);

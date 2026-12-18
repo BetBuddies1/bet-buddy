@@ -38,12 +38,11 @@ import { activityOptions, defaultSelectedCategories, topicOptions } from './game
 import type { ChallengeState } from './game/challengeTypes';
 import {
   createReadyChallengeState,
-  drawDrawingCategory,
   getCurrentChallengeTiming,
   pauseChallengeForCheck,
   resumeChallengeAfterCheck,
 } from './game/challengeTiming';
-import { getDrawingPromptCount } from './game/drawingPrompts';
+import { getDrawingPromptCount, nextDrawingCycle } from './game/drawingPrompts';
 import { getChallengeCardCount, isCardChallenge as usesCards } from './game/challengeCards';
 import {
   formatPointResult,
@@ -66,6 +65,7 @@ type AppProps = {
 
 const activeGameExitMessage =
   'Das laufende Spiel geht verloren. Wirklich zur Startseite zurückkehren?';
+const skipAnnouncement = 'Frage übersprungen.';
 
 const fallbackQuestion: Question = {
   id: 'fallback-empty-question',
@@ -448,9 +448,8 @@ export default function App({ createDeck = createQuestionDeck, session }: AppPro
       setRoundDrawingCategory(question.type === 'drawing' ? 'Markenlogos' : undefined);
       return;
     }
-    const topic = drawDrawingCategory(Math.random, recentDrawingCategories.current);
-    recentDrawingCategories.current = [topic, ...recentDrawingCategories.current.filter(name => name !== topic)];
-    setRoundDrawingCategory(topic);
+    recentDrawingCategories.current = nextDrawingCycle(recentDrawingCategories.current);
+    setRoundDrawingCategory(recentDrawingCategories.current[0]);
   }
 
   function startGame() {
@@ -568,6 +567,12 @@ export default function App({ createDeck = createQuestionDeck, session }: AppPro
 
   function increaseTracker() {
     changeTracker(1);
+  }
+
+  function setCardHits(hits: number) {
+    setChallengeState(current => current && current.status !== 'ready'
+      ? { ...current, count: hits }
+      : current);
   }
 
   function increaseDoubleTracker() {
@@ -772,29 +777,13 @@ export default function App({ createDeck = createQuestionDeck, session }: AppPro
       return;
     }
 
-    moveToQuestionInCurrentRound(nextPlayableQuestionIndex, 'Frage übersprungen.');
-  }
-
-  function moveToQuestionInCurrentRound(nextPlayableQuestionIndex: number, nextMessage: string) {
-    if (teams.length === 0) {
-      return;
-    }
-
-    const firstTeam = teams[roundIndex % teams.length];
-
-    prepareRoundQuestion(questionDeck[nextPlayableQuestionIndex % questionDeck.length]);
+    const nextQuestion = questionDeck[nextPlayableQuestionIndex % questionDeck.length];
+    prepareRoundQuestion(nextQuestion);
     setQuestionIndex(nextPlayableQuestionIndex);
     setChallengeState(null);
     setRecentPointTeamIds([]);
-    setBiddingState(
-      createBiddingState(
-        teams,
-        questionDeck[nextPlayableQuestionIndex % questionDeck.length],
-        firstTeam.id,
-      ),
-    );
-    setPhase('roundIntro');
-    setMessage(nextMessage);
+    setBiddingState(createBiddingState(teams, nextQuestion, roundStartingTeam.id));
+    setMessage(skipAnnouncement);
   }
 
   function toggleSounds() {
@@ -926,14 +915,13 @@ export default function App({ createDeck = createQuestionDeck, session }: AppPro
       {phase === 'roundIntro' ? (
         <RoundIntroScreen
           canSkipCurrentQuestion={canSkipCurrentQuestion}
-          currentRound={currentRound}
           drawingCategory={roundDrawingCategory}
           onSkipCurrentQuestion={skipCurrentQuestion}
           onStartBiddingRound={startBiddingRound}
           question={activeQuestion}
-          roundCount={roundCount}
           roundStartingTeam={roundStartingTeam}
-          usesMirroredRoundIntro={usesMirroredRoundIntro}
+          mirrored={usesMirroredRoundIntro}
+          startsOpposite={usesMirroredRoundIntro && roundStartingTeam === teams[1]}
         />
       ) : null}
 
@@ -947,7 +935,6 @@ export default function App({ createDeck = createQuestionDeck, session }: AppPro
           activeTeamCanRaiseBid={activeTeamCanRaiseBid}
           biddingState={biddingState}
           drawingCategory={roundDrawingCategory}
-          maximumBid={maximumBid}
           onEndBidTurn={handleEndBidTurn}
           onPassBid={handlePassBid}
           onRaiseBid={handleRaiseBid}
@@ -1000,8 +987,7 @@ export default function App({ createDeck = createQuestionDeck, session }: AppPro
             onReturnToQuestion={returnToQuestionAfterMediaError}
             onPauseForCheck={pauseForAnswerCheck}
             onResumeAfterCheck={resumeAfterAnswerCheck}
-            onIncrease={increaseTracker}
-            onDecrease={decreaseTracker}
+            onSetHits={setCardHits}
             onReview={reviewChallengeResult}
             onConfirm={confirmCardResult}
           />
@@ -1056,7 +1042,7 @@ export default function App({ createDeck = createQuestionDeck, session }: AppPro
       ) : null}
 
       {message !== null && phase !== 'roundScore' && phase !== 'finished' ? (
-        <p className="status-message" role="status">
+        <p className={message === skipAnnouncement ? 'visually-hidden' : 'status-message'} role="status">
           {message}
         </p>
       ) : null}

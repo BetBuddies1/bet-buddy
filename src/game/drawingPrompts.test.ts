@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { drawingCategoryOptions } from './challengeTiming';
-import { createDrawingPromptDeck, getDrawingPromptCount } from './drawingPrompts';
+import { createDrawingPromptDeck, drawingCategoryOptions, getDrawingPromptCount, nextDrawingCycle } from './drawingPrompts';
 import type { Question } from './types';
 
 const categoryQuestion: Question = Object.freeze({
@@ -28,6 +27,27 @@ function seededRandom(seed: number) {
 }
 
 describe('drawing prompt decks', () => {
+  it('visits every theme once per cycle and can change order without repeating at the boundary', () => {
+    let cycle: string[] = [];
+    for (let i = 0; i < drawingCategoryOptions.length; i++) cycle = nextDrawingCycle(cycle, () => 0);
+    expect(cycle).toEqual([...drawingCategoryOptions].reverse());
+    const previous = cycle;
+    cycle = nextDrawingCycle(previous, () => .999);
+    expect(cycle).toHaveLength(1);
+    expect(cycle[0]).not.toBe(previous[0]);
+    expect(cycle[0]).not.toBe(previous.at(-1));
+    const random = seededRandom(42);
+    for (let i = 0; i < 100; i++) {
+      const before = cycle[0];
+      cycle = nextDrawingCycle(cycle, random);
+      expect(cycle[0]).not.toBe(before);
+      expect(new Set(cycle).size).toBe(cycle.length);
+      if (cycle.length === drawingCategoryOptions.length) {
+        expect(new Set(cycle)).toEqual(new Set(drawingCategoryOptions));
+      }
+    }
+  });
+
   it('counts every supported drawing pool without consuming randomness', () => {
     const random = vi.spyOn(Math, 'random');
 
@@ -69,6 +89,7 @@ describe('drawing prompt decks', () => {
     ['Sport', 'Tennis'],
     ['Tiere', 'Giraffe'],
     ['Berufe', 'Feuerwehrkraft'],
+    ['Essen', 'Brezel'],
   ])('keeps prompts within the requested %s category', (category, example) => {
     expect(createDrawingPromptDeck(categoryQuestion, category)).toContain(example);
 

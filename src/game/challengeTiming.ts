@@ -1,13 +1,7 @@
 import type { ChallengeState } from './challengeTypes';
+import { nextDrawingCycle } from './drawingPrompts';
 import { getInitialChallengeSeconds } from './formatters';
 import type { Question } from './types';
-
-export const drawingCategoryOptions = [
-  'Gegenstände',
-  'Sport',
-  'Tiere',
-  'Berufe',
-] as const;
 
 export function createReadyChallengeState(
   question: Question,
@@ -18,7 +12,7 @@ export function createReadyChallengeState(
   const seconds = getInitialChallengeSeconds(question, currentBid);
   const drawingCategory =
     question.type === 'drawing' && question.drawingPrompt === 'category'
-      ? preparedDrawingCategory ?? drawDrawingCategory(random)
+      ? preparedDrawingCategory ?? nextDrawingCycle([], random)[0]
       : undefined;
 
   return {
@@ -30,12 +24,6 @@ export function createReadyChallengeState(
     status: 'ready',
     totalSeconds: seconds,
   };
-}
-
-export function drawDrawingCategory(random: () => number = Math.random, recent: readonly string[] = []) {
-  const excluded = recent.slice(0, drawingCategoryOptions.length - 1);
-  const choices = drawingCategoryOptions.filter(name => !excluded.includes(name));
-  return choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))];
 }
 
 export function isFinalCountdown(state: ChallengeState) {

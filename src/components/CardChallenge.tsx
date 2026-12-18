@@ -23,8 +23,7 @@ type CardChallengeProps = {
   onStart: () => void;
   onPauseForCheck: () => void;
   onResumeAfterCheck: () => void;
-  onIncrease: () => void;
-  onDecrease: () => void;
+  onSetHits: (count: number) => void;
   onReview: () => void;
   history?: readonly string[];
   onConfirm: (seen: string[]) => void;
@@ -91,12 +90,12 @@ export function CardChallenge({
   riskJoker, history,
   question, challengeState, challengeTeam, challengeTeamRole, judgingTeam, facingClass,
   currentBid, wasSuccessful, onStart, onPauseForCheck, onResumeAfterCheck,
-  onIncrease, onDecrease, onReview, onConfirm, onReturnToQuestion,
+  onSetHits, onReview, onConfirm, onReturnToQuestion,
 }: CardChallengeProps) {
   const [deck] = useState(() => createChallengeCardDeck(question, Math.random, history));
   const [queue, setQueue] = useState(() => createCardQueue(deck, (card) => card.id));
   const queueRef = useRef(queue);
-  const [discarded, setDiscarded] = useState<string[]>([]);
+  const [misses, setMisses] = useState(new Map<string, string>());
   const [solved, setSolved] = useState<string[]>([]);
   const [seen, setSeen] = useState<string[]>([]);
   const [secretPhase, setSecretPhase] = useState<'hidden' | 'revealed' | 'performing'>('hidden');
@@ -180,6 +179,13 @@ export function CardChallenge({
     onStart();
   }
 
+  function markHit(id: string, hit: boolean) {
+    if (solved.includes(id) === hit) return;
+    const updated = hit ? [...solved, id] : solved.filter(value => value !== id);
+    setSolved(updated);
+    onSetHits(updated.length);
+  }
+
   function next(outcome: 'solved' | 'skipped' | 'forbidden') {
     if (!current || queueRef.current[0]?.id !== current.id || !hasTime() || checkPhaseRef.current !== 'none') return;
     if (isMime && (secretPhaseRef.current === 'hidden' || (outcome === 'solved' && secretPhaseRef.current !== 'performing'))) return;
@@ -187,8 +193,8 @@ export function CardChallenge({
     if (outcome === 'solved' && isFlag) return;
     const nextQueue = advanceCardQueue(queueRef.current, outcome === 'skipped' ? 'skipped' : 'solved');
     setNextQueue(nextQueue); changeSecretPhase('hidden');
-    if (outcome === 'solved') { setSolved((cards) => [...cards, current.id]); onIncrease(); }
-    if (outcome === 'forbidden') setDiscarded(cards => [...cards, current.id]);
+    if (outcome === 'solved') markHit(current.id, true);
+    else setMisses(previous => new Map(previous).set(current.id, outcome === 'forbidden' ? 'Regelverstoß' : 'Übersprungen'));
     if (nextQueue.length === 0) { onReview(); return; }
   }
 
@@ -216,7 +222,8 @@ export function CardChallenge({
       || queueRef.current[0]?.id !== checkedCard.id) return;
     // Claim the answer before callbacks; a double tap cannot count it twice.
     changeCheckPhase('advancing');
-    if (wasSolved) { setSolved((cards) => [...cards, checkedCard.id]); onIncrease(); }
+    if (wasSolved) markHit(checkedCard.id, true);
+    else setMisses(previous => new Map(previous).set(checkedCard.id, 'Falsch'));
     beginNextCard(advanceCardQueue(queueRef.current, wasSolved ? 'solved' : 'skipped'));
   }
   function handleInfoKeys(event: KeyboardEvent<HTMLDivElement>) {
@@ -324,15 +331,25 @@ export function CardChallenge({
         </div>
       </> : <>
         {isReview ? <TableResult title={`${challengeTeam?.name ?? player} · ${gameName}`}
-          count={challengeState.count} target={currentBid} limit={deck.length}
-          label={`${challengeState.count} von ${currentBid} Treffern`} increaseLabel="Treffer +1"
-          onIncrease={onIncrease} onDecrease={onDecrease} onConfirm={() => onConfirm(seen)}>
+          count={challengeState.count} target={currentBid}
+          label={`${challengeState.count} von ${currentBid} Treffern`} onConfirm={() => onConfirm(seen)}>
           {riskJoker}
-          {queue.length === 0 ? <p>{discarded.length ? 'Alle Karten gespielt.' : 'Alle Karten gelöst!'}</p> : null}
-          <details className="played-cards"><summary>{isFlag ? 'Flaggen und Länder prüfen' : isDescription ? 'Gespielte Begriffe prüfen' : 'Gespielte Szenen prüfen'}</summary><ul>{deck.filter((card) => seen.includes(card.id)).map((card) => <li key={card.id}>
-            {card.image ? <img src={card.image} alt="Gespielte Flagge" /> : null}
-            <span>{card.answer} · {solved.includes(card.id) ? 'als richtig markiert' : discarded.includes(card.id) ? 'Regelverstoß' : 'offen'}</span>
-          </li>)}</ul></details>
+          {queue.length === 0 && <p>{solved.length === deck.length ? 'Alle Karten gelöst!' : 'Alle Karten gespielt.'}</p>}
+          <details className="played-cards">
+            <summary>{isFlag ? 'Flaggen und Länder prüfen' : isDescription ? 'Gespielte Begriffe prüfen' : 'Gespielte Szenen prüfen'}</summary>
+            <p>Tippt auf eine Karte, um den Treffer zu ändern.</p>
+            <ul>{deck.filter(card => seen.includes(card.id)).map(card => {
+              const hit = solved.includes(card.id);
+              return <li key={card.id}>
+                <button type="button" aria-pressed={hit} aria-label={`Treffer für ${card.answer}`}
+                  onClick={() => markHit(card.id, !hit)}>
+                  {card.image && <img src={card.image} alt="" />}
+                  <span>{card.answer}<small>{hit ? 'Richtig' : misses.get(card.id) ?? 'Kein Treffer'}</small></span>
+                  <b aria-hidden="true">{hit ? '✓' : '+'}</b>
+                </button>
+              </li>;
+            })}</ul>
+          </details>
         </TableResult> : !current ? <div className="card-challenge__content"><p>Keine Karten verfügbar. Keinem Team werden Punkte abgezogen.</p><button className="secondary-action" type="button" onClick={onReturnToQuestion}>Zurück zur Frage</button></div>
           : <div className="card-challenge__content" inert={infoSide !== null}>
             <header className="card-challenge__header">

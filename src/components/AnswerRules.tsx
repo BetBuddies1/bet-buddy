@@ -1,9 +1,10 @@
-export function AnswerRules() {
+export function AnswerRules({ specialRule }: { specialRule?: string }) {
   return (
     <details className="answer-rules">
-      <summary>Was zählt als Antwort?</summary>
+      <summary>{specialRule ? 'Was zählt bei dieser Frage?' : 'Was zählt als Antwort?'}</summary>
       <div className="answer-rules__content">
-        <p>Für Aufzählungs- und Wortfragen:</p>
+        {specialRule && <p><strong>{specialRule}</strong></p>}
+        <p>So wertet ihr Aufzählungs- und Wortfragen.</p>
         <ol>
           <li>
             <strong>Jede unterschiedliche, passende Antwort zählt einmal.</strong>{' '}
@@ -24,8 +25,10 @@ export function AnswerRules() {
             zählen. Dasselbe Spiel auf mehreren Plattformen zählt einmal.
           </li>
           <li>
-            <strong>Das angezeigte Beispiel zählt nicht.</strong>{' '}
-            Auch eine andere Bezeichnung für dieselbe Beispielantwort gibt keinen Punkt.
+            <strong>Die Beispielantwort zeigt, was zur Frage passt.</strong>{' '}
+            Fragt die App nach Bands und nennt „Queen“ als Beispiel, ist „Queen“ richtig,
+            aber schon vorgegeben. Zählt nur weitere Bands. Auch ein anderer Name für
+            dieselbe Band bringt keinen Treffer.
           </li>
           <li>
             <strong>Prüft unklare oder doppelt gezählte Antworten gemeinsam.</strong>{' '}

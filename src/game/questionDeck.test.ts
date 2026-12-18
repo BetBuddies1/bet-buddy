@@ -165,7 +165,7 @@ describe('questionDeck', () => {
           text: 'Wie viele Weltwunder der Antike oder der Neuzeit kann dein Buddy nennen?',
         }),
         expect.objectContaining({
-          text: 'Wie viele Begriffe aus der gezogenen Zeichen-Kategorie kann dein Buddy in 1 Minute so zeichnen, dass sein Team sie errät?',
+          text: 'Wie viele Begriffe errätst du, wenn dein Buddy zeichnet?',
           timeLimit: 60,
           type: 'drawing',
           drawingPrompt: 'category',

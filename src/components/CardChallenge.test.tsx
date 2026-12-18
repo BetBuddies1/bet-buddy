@@ -73,7 +73,7 @@ describe('CardChallenge', () => {
       challengeState: { status: 'ready', secondsLeft: 30, totalSeconds: 30, startedAtMs: null, count: 0 },
       challengeTeamRole: { bidder: { id: 'anna', name: 'Anna' }, challengePlayer: { id: 'ben', name: 'Ben' } },
       facingClass: 'faces-opponent', currentBid: 3, wasSuccessful: false,
-      onStart: vi.fn(), onPauseForCheck: vi.fn(), onResumeAfterCheck: vi.fn(), onIncrease: vi.fn(), onDecrease: vi.fn(), onReview: vi.fn(), onConfirm: vi.fn(), onReturnToQuestion: vi.fn(),
+      onStart: vi.fn(), onPauseForCheck: vi.fn(), onResumeAfterCheck: vi.fn(), onSetHits: vi.fn(), onReview: vi.fn(), onConfirm: vi.fn(), onReturnToQuestion: vi.fn(),
     };
   });
   afterEach(() => {
@@ -108,15 +108,20 @@ describe('CardChallenge', () => {
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/de.svg');
     click('Überspringen');
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/it.svg');
-    expect(props.onIncrease).toHaveBeenCalledTimes(1);
+    expect(props.onSetHits).toHaveBeenCalledTimes(1);
     expect(props.onReview).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain('Frankreich');
     judge(); judge();
-    expect(props.onIncrease).toHaveBeenCalledTimes(3);
+    expect(props.onSetHits).toHaveBeenCalledTimes(3);
     expect(props.onReview).toHaveBeenCalledTimes(1);
     review();
     expect(container.textContent).toContain('Alle Karten gelöst');
-    expect(container.textContent).toContain('Deutschland · als richtig markiert');
+    expect(button('Treffer für Deutschland').getAttribute('aria-pressed')).toBe('true');
+    click('Treffer für Deutschland');
+    expect(props.onSetHits).toHaveBeenLastCalledWith(2);
+    expect(container.textContent).not.toContain('Alle Karten gelöst');
+    click('Treffer für Deutschland');
+    expect(props.onSetHits).toHaveBeenLastCalledWith(3);
   });
 
   it('rejects duplicate events on the same stale card and actions after wall-clock timeout', () => {
@@ -124,10 +129,10 @@ describe('CardChallenge', () => {
     submit(); holdSolution(); releaseSolution();
     const correct = button('Richtig +1');
     act(() => { correct.click(); correct.click(); });
-    expect(props.onIncrease).toHaveBeenCalledTimes(1);
+    expect(props.onSetHits).toHaveBeenCalledTimes(1);
     props = { ...props, challengeState: { ...props.challengeState, status: 'running', elapsedMs: 0, startedAtMs: Date.now() - 31000 } };
     render(); click('Antwort abgegeben'); click('Überspringen');
-    expect(props.onIncrease).toHaveBeenCalledTimes(1);
+    expect(props.onSetHits).toHaveBeenCalledTimes(1);
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/fr.svg');
   });
 
@@ -145,14 +150,19 @@ describe('CardChallenge', () => {
     expect(container.querySelector('.describe-round h2')?.textContent).toBe('Kaktus');
     expect([...container.querySelectorAll('.describe-round li')].map(li => li.textContent)).toEqual(['Wüste', 'Stachel', 'Pflanze']);
     click('Regelverstoß');
-    expect(props.onIncrease).not.toHaveBeenCalled();
+    expect(props.onSetHits).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain('Kaktus');
     click('Richtig +1');
-    expect(props.onIncrease).toHaveBeenCalledTimes(1);
+    expect(props.onSetHits).toHaveBeenCalledTimes(1);
     expect(props.onReview).toHaveBeenCalledTimes(1);
     review();
-    expect(container.textContent).toContain('Kaktus · Regelverstoß');
-    expect(container.textContent).toContain('Sofa · als richtig markiert');
+    expect(button('Treffer für Kaktus').textContent).toContain('Regelverstoß');
+    expect(button('Treffer für Sofa').getAttribute('aria-pressed')).toBe('true');
+    click('Treffer für Kaktus');
+    expect(props.onSetHits).toHaveBeenLastCalledWith(2);
+    click('Treffer für Kaktus');
+    expect(props.onSetHits).toHaveBeenLastCalledWith(1);
+    expect(button('Treffer für Kaktus').textContent).toContain('Regelverstoß');
   });
 
   it('keeps mime prompts secret until starting and requires hiding before marking a correct guess', () => {
@@ -195,7 +205,7 @@ describe('CardChallenge', () => {
     expect(container.textContent).not.toContain('Deutschland');
     expect(button('Richtig +1').disabled).toBe(false);
     click('Richtig +1');
-    expect(props.onIncrease).toHaveBeenCalledTimes(1);
+    expect(props.onSetHits).toHaveBeenCalledTimes(1);
     expect(props.onResumeAfterCheck).toHaveBeenCalledTimes(1);
     props = { ...props, challengeState: resumeChallengeAfterCheck(props.challengeState) }; render();
     expect([...container.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual(['/fr.svg', '/fr.svg']);
@@ -230,7 +240,7 @@ describe('CardChallenge', () => {
 
   it('keeps an incorrect answer in the rotation without awarding a hit', () => {
     render(); loadMedia(); click('Challenge starten'); running(); judge(false);
-    expect(props.onIncrease).not.toHaveBeenCalled();
+    expect(props.onSetHits).not.toHaveBeenCalled();
     expect(props.onResumeAfterCheck).toHaveBeenCalledTimes(1);
     expect(container.querySelector('img')?.getAttribute('src')).toBe('/fr.svg');
     click('Überspringen'); click('Überspringen');
@@ -254,7 +264,7 @@ describe('CardChallenge', () => {
     now.mockReturnValue(79900); submit();
     expect(props.challengeState.secondsLeft).toBe(1);
     now.mockReturnValue(200000); holdSolution(); releaseSolution(); click('Richtig +1');
-    expect(props.onIncrease).toHaveBeenCalledTimes(1);
+    expect(props.onSetHits).toHaveBeenCalledTimes(1);
     props = { ...props, challengeState: resumeChallengeAfterCheck(props.challengeState) }; render();
     now.mockReturnValue(200100); click('Antwort abgegeben'); click('Überspringen');
     expect(props.onPauseForCheck).toHaveBeenCalledTimes(1);

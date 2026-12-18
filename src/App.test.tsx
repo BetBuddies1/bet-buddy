@@ -468,7 +468,8 @@ describe('App', () => {
     expectText('Challenge liefern');
     expectText('Timer an, Antworten raus, alle fiebern mit. Das Team mit dem höchsten Einsatz muss zeigen, dass es nicht nur große Töne spuckt.');
     expectText('Zählen und fair prüfen');
-    expectText('Ihr zählt mit dem Tracker mit und prüft die Antworten gemeinsam. Korrigiert bei Bedarf den Zähler und bestätigt das Ergebnis. Die App vergibt die Punkte.');
+    expectText('Ihr zählt mit dem Tracker mit und prüft die Antworten gemeinsam.');
+    expectText('die gespielten Karten aufklappen und einzelne Treffer ändern');
     const answerRules = container.querySelector<HTMLDetailsElement>('details.answer-rules');
     expect(answerRules?.open).toBe(false);
     act(() => answerRules?.querySelector('summary')?.click());
@@ -546,7 +547,7 @@ describe('App', () => {
     expectText('Ben liefert');
     expectNoText('bietet für');
     clickButton('Passen');
-    expectText('David muss 1 schaffen');
+    expectText('David braucht 1 Antwort');
     expectText('Clara hat für Team 2 geboten');
     clickButton('Challenge starten');
     clickButton('+1');
@@ -642,7 +643,7 @@ describe('App', () => {
 
     for (let skip = 0; skip < 12; skip += 1) {
       expect(findButton('Frage überspringen').disabled).toBe(false);
-      expect(findButton('Frage überspringen').textContent).toContain('Team 1');
+      expect(container.querySelector('.intro-start')?.textContent).toBe('Team 1 beginnt');
       clickButton('Frage überspringen');
       expectText('Runde 1 von 6');
     }
@@ -654,7 +655,7 @@ describe('App', () => {
     clickButton('Nächste Runde');
 
     for (let skip = 0; skip < 8; skip += 1) {
-      expect(findButton('Frage überspringen').textContent).toContain('Team 2');
+      expect(container.querySelector('.intro-start')?.textContent).toBe('Team 2 beginnt');
       expect(findButton('Frage überspringen').disabled).toBe(false);
       clickButton('Frage überspringen');
       expectText('Runde 2 von 6');
@@ -775,7 +776,7 @@ describe('App', () => {
     prepareFourPlayerRound();
 
     expect(container.querySelector('[aria-label="Münzturm Illustration"]')).not.toBeNull();
-    expect(container.querySelector('.table-question-panel')).toBeNull();
+    expect(container.querySelectorAll('.intro-face')).toHaveLength(1);
 
     clickButton('Einsatzrunde starten');
 
@@ -1073,17 +1074,15 @@ describe('App', () => {
     expect(bidDisplay?.textContent).toContain('Team 1 hält den Einsatz');
   });
 
-  it('shows round intro metadata as compact stacked lines', () => {
+  it('keeps mirrored questions readable with one accessible title and one round counter', () => {
     prepareFourPlayerRound();
-
-    const metaLines = container.querySelectorAll('.round-meta-list .round-meta-line');
-
-    expect(metaLines).toHaveLength(2);
-    expect(container.querySelectorAll('.round-meta-pill')).toHaveLength(0);
-    expect(metaLines[0]?.textContent).toContain('Kategorie');
-    expect(metaLines[0]?.textContent).toContain('Medien & Popkultur');
-    expect(metaLines[1]?.textContent).toContain('Zeitlimit');
-    expect(metaLines[1]?.textContent).toContain('30 Sekunden');
+    expect(container.querySelectorAll('.intro-meta')).toHaveLength(2);
+    expect(container.querySelectorAll('.intro-question')).toHaveLength(2);
+    expect(container.querySelectorAll('#round-title')).toHaveLength(1);
+    expect(container.querySelector('.is-opponent h2')?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelector('.intro-meta strong')?.textContent).toBe('Medien & Popkultur');
+    expect(container.querySelector('.intro-meta span')?.textContent).toBe('30 s');
+    expect(container.querySelector('.round-preview')?.textContent).not.toContain('Runde 1 von 6');
   });
 
   it('creates editable manual teams for a 4-player game', () => {
@@ -1137,10 +1136,8 @@ describe('App', () => {
     clickButton('Spiel starten');
 
     expectText('Wie viele weitere Testantworten kann dein Buddy nennen?');
-    expectText('Kategorie');
     expectText('Spiele & Kreativität');
-    expectText('Zeitlimit');
-    expectText('30 Sekunden');
+    expect(container.querySelector('.intro-meta span')?.textContent).toBe('30 s');
   });
 
   it('keeps special questions out by default and includes them when players opt in', () => {
@@ -1244,21 +1241,27 @@ describe('App', () => {
     }
   });
 
-  it('keeps the same excluded example visible from introduction through the result review', () => {
+  it('explains why a matching, supplied example earns no hit throughout a round', () => {
     renderAppWithDeck([{ ...defaultTestDeck[0], exampleAnswer: 'Testbeispiel', answerRules: 'Nur unterschiedliche Antworten zählen.' }]);
     prepareFourPlayerRound();
-    expect(container.querySelectorAll('.question-example')).toHaveLength(2);
-    expectText('Testbeispiel');
-    expectText('Zählt nicht – auch nicht unter anderem Namen.');
-    clickButton('Einsatzrunde starten');
-    expectText('Testbeispiel');
-    clickButton('Passen');
-    expectText('Testbeispiel');
-    clickButton('Challenge starten');
-    expectText('Testbeispiel');
-    clickButton('Auswertung prüfen');
-    expectText('Testbeispiel');
-    expectText('Das angezeigte Beispiel zählt nicht.');
+    const expectExample = (copies = 1) => {
+      const examples = container.querySelectorAll('.question-example');
+      expect(examples).toHaveLength(copies);
+      for (const example of examples) {
+        expect(example.textContent).toContain('Beispielantwort „Testbeispiel“');
+        expect(example.textContent).toContain('Schon vorgegeben, daher kein Treffer.');
+        expect(example.querySelector('svg')).toBeNull();
+      }
+    };
+    expectExample(2);
+    expect(container.querySelectorAll('.intro-face dialog')).toHaveLength(2);
+    expect(new Set([...container.querySelectorAll('dialog h3')].map(title => title.id)).size).toBe(2);
+    for (const step of ['Einsatzrunde starten', 'Passen', 'Challenge starten', 'Auswertung prüfen']) {
+      clickButton(step);
+      expectExample();
+    }
+    expectText('Die Beispielantwort zeigt, was zur Frage passt.');
+    expectText('Das gilt auch für andere Bezeichnungen.');
   });
 
   it('caps bids at the remaining answers after the excluded example', () => {
@@ -1267,8 +1270,14 @@ describe('App', () => {
     startFourPlayerGame();
     clickButton('Einsatz +1');
     expect(findButton('Einsatz +1').disabled).toBe(true);
-    expectText('Maximal 2 Antworten verfügbar');
+    expectText('Team 1 bietet das Maximum');
+    expect(container.querySelector('.bid-token strong')?.textContent).toBe('2');
+    expect(container.querySelector('.table-bid-unit')?.textContent).toBe('Antworten');
+    clickButton('Risikojoker');
     clickButton('Weitergeben');
+    expectText('Der Joker bleibt gesetzt');
+    expectNoText('Überbieten hebt den Joker auf');
+    expectNoText('Nach dem Erhöhen');
     clickButton('Passen');
     clickButton('Challenge starten');
     clickButton('+1');
@@ -1285,7 +1294,8 @@ describe('App', () => {
     clickButton('Einsatz +1');
     clickButton('Weitergeben');
     clickButton('Passen');
-    expectText('Ben muss 3 Punkte schaffen');
+    expectText('Ben braucht 3 Punkte');
+    expect(container.querySelector('.question-answer-rule')?.textContent).toBe(airport.answerRules);
     expect(findButton('Vollständiger Name +2').disabled).toBe(true);
     clickButton('Challenge starten');
     clickButton('Vollständiger Name +2');
@@ -1293,6 +1303,8 @@ describe('App', () => {
     clickButton('+1 Punkt');
     expectText('Punkte: 3 / Einsatz 3');
     clickButton('Auswertung prüfen');
+    expect(container.querySelector('details.answer-rules')?.textContent).toContain(airport.answerRules);
+    expect(container.querySelector('.question-answer-rule')).toBeNull();
     clickButton('-1 Punkt');
     expect(container.querySelector('.challenge-review')?.getAttribute('data-outcome')).toBe('failure');
     clickButton('+1 Punkt');
@@ -1435,7 +1447,7 @@ describe('App', () => {
     expectActiveTableTeam('t2');
     clickButton('Passen');
 
-    expectText('Ben muss 3 schaffen');
+    expectText('Ben braucht 3 Antworten');
     expectText('Challenge');
     expectText('Tracker: 0 / Einsatz 3');
     clickButton('Challenge starten');
@@ -1469,7 +1481,7 @@ describe('App', () => {
     clickButton('Weitergeben');
     clickButton('Passen');
 
-    expectText('Ben muss 2 schaffen');
+    expectText('Ben braucht 2 Antworten');
     expectText('Anna hat für Team 1 geboten');
 
     clickButton('Challenge starten');
@@ -1823,9 +1835,9 @@ describe('App', () => {
     const answerRules = container.querySelector<HTMLDetailsElement>('details.answer-rules');
     if (category === 'koerperlich') {
       expect(answerRules).toBeNull();
-      expectNoText('Antworten gemeinsam prüfen:');
+      expectNoText('Prüft gemeinsam, was zählt.');
     } else {
-      expectText('Antworten gemeinsam prüfen: passend, unterschiedlich und nach dem Fragetext gezählt.');
+      expectText('Prüft gemeinsam, was zählt.');
       expect(answerRules?.open).toBe(false);
       act(() => answerRules?.querySelector('summary')?.click());
       expect(answerRules?.open).toBe(true);
@@ -2002,7 +2014,9 @@ describe('App', () => {
 
       prepareFourPlayerRound();
       const expectedCategory = mode === 'category' ? 'Gegenstände' : 'Markenlogos';
-      expectText(`Zeichen-Kategorie: ${expectedCategory}`);
+      expect(container.querySelector('#round-title')?.textContent).toBe(expectedCategory);
+      expect(container.querySelector('.intro-face.is-opponent h2')?.textContent).toBe(expectedCategory);
+      expectButtonCount('Frage überspringen', 0);
       // Changing randomness after the introduction must not change the agreed topic.
       randomSpy.mockReturnValue(0.99);
       clickButton('Einsatzrunde starten');
@@ -2056,7 +2070,7 @@ describe('App', () => {
       expect(container.querySelector('.drawing-board__surface')).toBeNull();
       expect(container.querySelector('.table-result')?.getAttribute('data-outcome')).toBe('failure');
       expectNoText('Was zählt als Antwort?');
-      expectNoText('Antworten gemeinsam prüfen:');
+      expectNoText('Prüft gemeinsam, was zählt.');
       clickButton('Erraten +1');
       expect(container.querySelector('.table-result')?.getAttribute('data-outcome')).toBe('success');
       clickButton('−1');
@@ -2126,6 +2140,16 @@ describe('App', () => {
       expectText('Flaggen und Länder prüfen');
       expect(container.querySelector('.app-shell.table-challenge-playing')).toBeNull();
       expect(container.querySelector('[aria-label="1 von 2 Treffern"]')).not.toBeNull();
+      const entries = container.querySelectorAll<HTMLButtonElement>('.played-cards button');
+      expect(entries).toHaveLength(3);
+      expect(entries[1].textContent).toContain('Falsch');
+      expectButtonCount('Treffer +1', 0);
+      act(() => { entries[1].click(); entries[1].click(); });
+      expect(container.querySelector('[aria-label="2 von 2 Treffern"]')).not.toBeNull();
+      expect(entries[1].getAttribute('aria-pressed')).toBe('true');
+      act(() => entries[0].click());
+      expect(container.querySelector('[aria-label="1 von 2 Treffern"]')).not.toBeNull();
+      expect(entries[0].getAttribute('aria-pressed')).toBe('false');
     } finally {
       imageSpy.mockRestore();
     }
@@ -2563,7 +2587,8 @@ describe('App', () => {
     clickButton('Einsatzrunde starten');
     for (let bid = 1; bid < 24; bid += 1) clickButton('Einsatz +1');
     expect(findButton('Einsatz +1').disabled).toBe(true);
-    expectText('Maximal 24 Begriffe verfügbar');
+    expectText('Team 1 bietet das Maximum');
+    expect(container.querySelector('.table-bid-unit')?.textContent).toBe('Begriffe');
     clickButton('Einsatz +1');
     clickButton('Weitergeben');
     expect(findButton('Einsatz +1').disabled).toBe(true);
@@ -2578,7 +2603,7 @@ describe('App', () => {
     startFourPlayerGame();
     for (let bid = 1; bid < 25; bid += 1) clickButton('Einsatz +1');
     expect(findButton('Einsatz +1').disabled).toBe(false);
-    expectNoText('Maximal 24 Begriffe verfügbar');
+    expectNoText('bietet das Maximum');
     expect(container.querySelector('.table-bid-display strong')?.textContent).toBe('25');
   });
 

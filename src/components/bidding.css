@@ -36,7 +36,7 @@
   gap: clamp(20px, 4dvh, 42px);
 }
 .bid-question, .bid-offer { display: grid; justify-items: center; gap: 12px; }
-.bid-topic, .bid-time, .bid-exclusion {
+.bid-topic, .bid-time {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -61,8 +61,6 @@
   font-size: .92rem;
   line-height: 1.35;
 }
-.bid-exclusion { color: #b7cdea; font-weight: 500; }
-.bid-exclusion svg { flex: none; }
 .bid-rule-button {
   background: transparent;
   border: none;
@@ -92,10 +90,11 @@
 
 .table-bid-display {
   display: grid;
+  width: 100%;
   justify-items: center;
   gap: 12px;
 }
-.bid-holder { font-size: 1rem; color: var(--muted); font-weight: 650; }
+.bid-holder { width: 100%; font-size: 1rem; color: var(--muted); font-weight: 650; text-wrap: balance; }
 .bid-token {
   position: relative;
   display: grid;
@@ -118,7 +117,7 @@
 
 .bid-token[data-wide="true"] strong { font-size: clamp(36px, 6dvh, 52px); }
 .table-bid-unit { font-size: .95rem; line-height: 1.2; margin-top: 3px; font-weight: 600; color: #d3ecff; }
-.bid-limit { color: var(--muted); font-size: .9rem; }
+/* Keep the question, token and tap targets anchored through every joker state. */
 .bid-stakes {
   display: grid;
   align-content: center;
@@ -128,7 +127,7 @@
   font-size: .875rem;
   line-height: 1.3;
 }
-.bid-stakes:empty { display: none; }
+.bid-stakes > p { text-wrap: balance; }
 .bid-counter { display: grid; justify-items: center; gap: 6px; }
 .bid-counter b {
   display: inline-flex;
@@ -224,8 +223,6 @@
   .table-question-copy:has(.question-answer-rule, .bid-rule-button) .bid-token strong { font-size: 52px; }
   .table-question-copy:has(.question-answer-rule, .bid-rule-button) .table-bid-unit { font-size: .82rem; }
 }
-.bid-stage:has(.bid-limit) .table-question-copy { gap: 12px; }
-.bid-stage:has(.bid-limit) .bid-offer { gap: 6px; }
 @media (max-height: 805px), (max-width: 355px) {
   .bid-question .question-guidance:has(.bid-rule-button) {
     display: flex; align-items: center; gap: 4px;
@@ -253,6 +250,7 @@
 @media (max-width: 355px) {
   .table-side-actions .table-side-action-button svg { display: none; }
   .table-side-controls.is-waiting { font-size: .77rem; }
+  .bid-joker small { font-size: .75rem; }
 }
 @media (max-height: 716px), (max-width: 355px) {
   .bid-stage .table-question-copy { gap: 10px; }
@@ -263,16 +261,26 @@
   .bid-stage .bid-token strong { font-size: 44px; }
   .bid-stage .table-bid-unit { font-size: .78rem; }
 }
+@media (max-width: 559px) and (max-height: 620px), (min-width: 560px) and (max-height: 500px) {
+  .table-bid-display { width: min(100%, 252px); grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+  .bid-holder { display: grid; align-content: center; min-height: 2lh; }
+}
 @media (max-width: 559px) and (max-height: 620px) {
   .table-center-question { padding: 4px 9px; }
-  .table-bid-display { grid-template-columns: auto 1fr; align-items: center; gap: 14px; }
-  .bid-holder { max-width: 16ch; }
   .bid-stage .bid-token { width: 94px; }
   .bid-stage .bid-token strong { font-size: 36px; }
   .bid-stage .table-bid-unit { font-size: .72rem; max-width: 74px; }
   .bid-stage .bid-token[data-wide="true"] strong { font-size: 26px; }
   .bid-stage .bid-offer { gap: 5px; }
   .bid-joker small { font-size: .75rem; }
+}
+@media (max-width: 559px) and (max-height: 555px) {
+  .table-side-controls { padding-block: 5px; gap: 2px; }
+  .table-side-controls.is-waiting { padding-block: 4px; }
+  .table-side-actions { margin-top: 2px; }
+  .bid-stage .bid-token { width: 80px; }
+  .bid-stage .bid-token strong { font-size: 30px; }
+  .bid-stage .table-question-copy, .bid-stage .bid-offer { gap: 3px; }
 }
 @media (min-width: 560px) and (max-height: 500px) {
   .app-shell:has(.bid-stage) { padding-block: 4px; gap: 4px; }
@@ -283,17 +291,18 @@
   .has-turn .bid-roles { font-size: 16px; }
   .table-center-question { padding: 6px 12px; }
   .bid-stage .table-question-copy { grid-template-columns: 1fr 1fr; gap: 14px; }
-  .table-bid-display { grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
   .bid-stage .bid-offer { gap: 5px; }
   .bid-stage .bid-token { width: 94px; }
   .bid-stage .bid-token strong { font-size: 36px; }
   .bid-stage .bid-token .table-bid-unit { font-size: .68rem; }
   .bid-stage .table-bid-unit { max-width: 74px; }
-  .bid-stage:has(.bid-limit) .bid-offer { gap: 2px; }
-  .bid-stage:has(.bid-limit) .bid-token { width: 78px; }
-  .bid-stage:has(.bid-limit) .bid-token strong { font-size: 30px; }
-  .bid-stage:has(.bid-limit) .table-bid-unit { display: none; }
-  .bid-stage .bid-holder { max-width: 15ch; }
   .bid-joker { padding: 5px 8px; }
   .bid-joker small { font-size: .76rem; }
+}
+@media (min-width: 560px) and (max-height: 365px) {
+  .table-side-controls.is-waiting { padding-block: 2px; }
+  .table-center-question { padding-block: 2px; }
+  .bid-stage .bid-question { gap: 3px; }
+  .bid-stage .bid-token { width: 80px; }
+  .bid-stage .bid-token strong { font-size: 30px; }
 }

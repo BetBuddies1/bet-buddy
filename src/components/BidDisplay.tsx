@@ -13,8 +13,6 @@ export function BidDisplay({
   const bidAmount = getBidAmountDisplay(currentBid, question);
   const bidLabel = statusText ? 'Höchster Einsatz' : 'Startwert';
 
-  const unit = bidAmount.unit ?? (question.category === 'koerperlich' ? null : currentBid === 1 ? 'Antwort' : 'Antworten');
-
   return (
     <div className="table-bid-display" role="status" aria-atomic="true" aria-label={bidLabel}>
       <div className="bid-token" data-wide={bidAmount.value.length > 2}>
@@ -24,7 +22,7 @@ export function BidDisplay({
           <circle cx="80" cy="80" r="64" stroke="#79ceff" strokeOpacity=".44" />
         </svg>
         <strong>{bidAmount.value}</strong>
-        {unit && <span className="table-bid-unit">{unit}</span>}
+        {bidAmount.unit && <span className="table-bid-unit">{bidAmount.unit}</span>}
       </div>
       <span className="bid-holder">
         {statusText && <span className="visually-hidden">Höchster Einsatz </span>}

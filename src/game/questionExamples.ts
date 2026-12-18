@@ -125,7 +125,7 @@ const questionExamples: Readonly<Record<string, string>> = {
   "q-geographie-stadtstaaten": "Berlin",
   "q-geographie-hauptstaedte-europa": "Paris",
   "q-geschichte-feiertage-deutschland": "Tag der Deutschen Einheit",
-  "q-geographie-flughaefen": "BER + Berlin (1 Punkt); Flughafen Berlin Brandenburg Willy Brandt (2 Punkte)",
+  "q-geographie-flughaefen": "Berlin Brandenburg (BER)",
   "q-geographie-fluesse-deutschland": "Elbe",
   "q-geographie-fluesse": "Nil",
   "candidate-geographie-fortbewegung-land": "Fahrrad",

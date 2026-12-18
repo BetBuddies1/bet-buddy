@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createReadyChallengeState,
-  drawDrawingCategory,
   getCurrentChallengeTiming,
   isFinalCountdown,
   pauseChallengeForCheck,
@@ -30,14 +29,6 @@ describe('challengeTiming', () => {
     }
     // A snapshot freezes time in place without losing the highlight.
     expect(isFinalCountdown(runningState({ secondsLeft: 1, startedAtMs: null }))).toBe(true);
-  });
-  it('rotates through drawing topics even with a constant random source', () => {
-    const recent: string[] = [];
-    for (let i = 0; i < 10; i++) {
-      const topic = drawDrawingCategory(() => 0, recent);
-      expect(recent.slice(0, 3)).not.toContain(topic);
-      recent.unshift(topic);
-    }
   });
 
   it('draws a concrete category for category-based drawing challenges', () => {

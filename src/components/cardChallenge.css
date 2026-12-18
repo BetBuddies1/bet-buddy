@@ -54,11 +54,40 @@
 .card-challenge__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .card-challenge button { min-width: 0; padding-inline: 8px; min-height: 46px; margin: 0; touch-action: manipulation; font-size: .88rem; line-height: 1.15; }
 .card-challenge__finish { border: 1px solid rgb(255 255 255 / 30%); border-radius: 10px; padding: 8px; background: transparent; color: #d7e5fa; }
-.played-cards { text-align: left; border: 1px solid rgb(255 255 255 / 25%); padding: 12px; border-radius: 10px; }
-.played-cards summary { cursor: pointer; min-height: 32px; }
-.played-cards ul { display: grid; gap: 8px; max-height: 220px; overflow: auto; padding: 0; list-style: none; }
-.played-cards li { display: flex; align-items: center; gap: 10px; }
-.played-cards li img { width: 54px; max-height: 36px; object-fit: contain; background: #061a3d; }
+.played-cards { text-align: left; border: 1px solid #41648a; padding: 0 10px; border-radius: 14px; background: #0c264a; }
+.played-cards summary { cursor: pointer; min-height: 46px; padding: 12px 0; font-weight: 650; color: var(--text); }
+.played-cards p { font-size: .86rem; }
+.played-cards ul { display: grid; gap: 6px; max-height: min(28dvh, 225px); overflow: auto; padding: 3px; margin: 8px 0; list-style: none; }
+.played-cards li button {
+  width: 100%; display: flex; align-items: center; gap: 10px; color: white; font-weight: 650;
+  border: 1px solid #41648a; border-radius: 10px; background: #0e315c; text-align: left;
+}
+.played-cards button img { width: 44px; max-height: 32px; object-fit: contain; }
+.played-cards button span { flex: 1; overflow-wrap: anywhere; }
+.played-cards button small { display: block; color: var(--muted); font-weight: 500; margin-top: 3px; }
+.played-cards button b { font-size: 1.2rem; color: var(--cyan); }
+.played-cards button[aria-pressed="true"] { border-color: #709b4d; background: #133a39; }
+.played-cards button[aria-pressed="true"] :is(small, b) { color: var(--lime-bright); }
+@media (max-height: 760px) {
+  .card-challenge:has(.table-result) { padding: 6px; }
+  .card-challenge .table-result { padding: 4px; gap: 8px; }
+  .card-challenge .table-result h3 { font-size: 1.5rem; }
+  .card-challenge .table-result__tally { padding: 8px; gap: 4px; }
+  .card-challenge .table-result__tally strong { font-size: 2.3rem; }
+  .card-challenge .table-result__tally progress { display: none; }
+  .card-challenge .table-result:has(.played-cards[open]) > .eyebrow { display: none; }
+  .played-cards p { font-size: .8rem; }
+  .played-cards ul { max-height: clamp(86px, 100dvh - 440px, 200px); }
+}
+@media (min-width: 560px) and (max-height: 480px) {
+  .card-challenge .table-result { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 4px 12px; }
+  .card-challenge .table-result > :not(.played-cards, button) { grid-column: 1; grid-row: auto; }
+  .card-challenge .table-result > .eyebrow { display: none; }
+  .card-challenge .table-result > button { grid-row: 6; }
+  .played-cards { grid-column: 2; grid-row: 1 / 6; }
+  .played-cards ul { max-height: clamp(55px, 100dvh - 260px, 150px); }
+  .played-cards summary { font-size: .9rem; min-height: 44px; }
+}
 .card-challenge--table { display: grid; grid-template-rows: minmax(0, 1fr) 24px minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
 .card-challenge__side { position: relative; display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 10px; text-align: center; }
 .card-challenge__side--judge { transform: rotate(180deg); }

@@ -5,16 +5,12 @@ type Props = {
   title: string;
   count: number;
   target: number;
-  limit: number;
   label: string;
-  increaseLabel: string;
-  onIncrease: () => void;
-  onDecrease: () => void;
   onConfirm: () => void;
   children?: ReactNode;
 };
 
-export function TableResult({ title, count, target, limit, label, increaseLabel, onIncrease, onDecrease, onConfirm, children }: Props) {
+export function TableResult({ title, count, target, label, onConfirm, children }: Props) {
   const success = count >= target;
   return <section className="table-result" data-outcome={success ? 'success' : 'failure'} aria-label="Ergebnis-Check">
     <p className="eyebrow">Ergebnis-Check</p>
@@ -26,11 +22,6 @@ export function TableResult({ title, count, target, limit, label, increaseLabel,
       <progress aria-label="Treffer bis zum Ziel" value={Math.min(count, target)} max={target} />
     </div>
     {children}
-    <div className="table-result__edit">
-      <p>Treffer gemeinsam prüfen</p>
-      <button className="secondary-action" type="button" onClick={onDecrease} disabled={count === 0}>−1</button>
-      <button className="secondary-action" type="button" onClick={onIncrease} disabled={count >= limit}>{increaseLabel}</button>
-    </div>
     <button className="primary-action" type="button" onClick={onConfirm}>Ergebnis bestätigen</button>
   </section>;
 }

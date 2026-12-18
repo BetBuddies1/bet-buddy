@@ -120,7 +120,27 @@ const categoryPromptPools = new Map<string, readonly string[]>([
       'Clown',
     ],
   ],
+  [
+    'Essen',
+    [
+      'Pizza', 'Hamburger', 'Pommes', 'Hotdog', 'Brezel', 'Croissant',
+      'Spiegelei', 'Käse', 'Spaghetti', 'Maiskolben', 'Karotte', 'Pilz',
+      'Banane', 'Ananas', 'Apfel', 'Kirschen', 'Erdbeere', 'Wassermelone',
+      'Eiswaffel', 'Donut', 'Lutscher', 'Schokolade', 'Popcorn', 'Torte',
+    ],
+  ],
 ]);
+
+export const drawingCategoryOptions = [...categoryPromptPools.keys()];
+
+// Each block visits every theme once. Only the last theme stays excluded at
+// the boundary, otherwise the first shuffle would repeat forever.
+export function nextDrawingCycle(recent: readonly string[], random = Math.random) {
+  const cycle = recent.length < drawingCategoryOptions.length ? recent : [];
+  const choices = drawingCategoryOptions.filter(name => name !== recent[0] && !cycle.includes(name));
+  const next = choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))];
+  return [next, ...cycle];
+}
 
 // These brands have pictorial symbols: drawing a brand name is unnecessary.
 const logoPromptPool: readonly string[] = [
