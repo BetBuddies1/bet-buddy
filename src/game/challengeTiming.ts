@@ -26,35 +26,81 @@ export function createReadyChallengeState(
     ...(drawingCategory !== undefined ? { drawingCategory } : {}),
     secondsLeft: seconds,
     startedAtMs: null,
+    elapsedMs: 0,
     status: 'ready',
     totalSeconds: seconds,
   };
 }
 
-export function drawDrawingCategory(random: () => number = Math.random) {
-  const categoryIndex = Math.min(
-    drawingCategoryOptions.length - 1,
-    Math.floor(random() * drawingCategoryOptions.length),
-  );
-
-  return drawingCategoryOptions[categoryIndex];
+export function drawDrawingCategory(random: () => number = Math.random, recent: readonly string[] = []) {
+  const excluded = recent.slice(0, drawingCategoryOptions.length - 1);
+  const choices = drawingCategoryOptions.filter(name => !excluded.includes(name));
+  return choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))];
 }
 
-export function getCurrentChallengeTiming(challengeState: ChallengeState) {
-  if (challengeState.startedAtMs === null) {
+export function isFinalCountdown(state: ChallengeState) {
+  return state.status === 'running' && state.secondsLeft > 0 && state.secondsLeft <= 5;
+}
+
+function getElapsedChallengeMs(challengeState: ChallengeState, now: number) {
+  const elapsedBeforeSegment = challengeState.elapsedMs ?? (
+    challengeState.startedAtMs === null
+      ? (challengeState.totalSeconds - challengeState.secondsLeft) * 1000
+      : 0
+  );
+  const activeSegment = challengeState.startedAtMs === null
+    ? 0
+    : Math.max(0, now - challengeState.startedAtMs);
+
+  return Math.min(
+    challengeState.totalSeconds * 1000,
+    Math.max(0, elapsedBeforeSegment) + activeSegment,
+  );
+}
+
+export function getCurrentChallengeTiming(challengeState: ChallengeState, now = Date.now()) {
+  if (challengeState.startedAtMs === null && challengeState.elapsedMs === undefined) {
+    // Preserve pre-existing ready/review states that do not yet store active milliseconds.
     return {
       elapsedSeconds: challengeState.count,
       secondsLeft: challengeState.secondsLeft,
     };
   }
 
-  const elapsedSeconds = Math.min(
-    challengeState.totalSeconds,
-    Math.max(0, Math.floor((Date.now() - challengeState.startedAtMs) / 1000)),
-  );
+  const elapsedMs = getElapsedChallengeMs(challengeState, now);
 
   return {
-    elapsedSeconds,
-    secondsLeft: Math.max(0, challengeState.totalSeconds - elapsedSeconds),
+    elapsedSeconds: Math.floor(elapsedMs / 1000),
+    secondsLeft: Math.ceil((challengeState.totalSeconds * 1000 - elapsedMs) / 1000),
+  };
+}
+
+/** Freeze the exact active duration before checking an answer, without rounding credit. */
+export function pauseChallengeForCheck(challengeState: ChallengeState, now = Date.now()): ChallengeState {
+  if (challengeState.status !== 'running') return challengeState;
+
+  const elapsedMs = getElapsedChallengeMs(challengeState, now);
+  const secondsLeft = Math.ceil((challengeState.totalSeconds * 1000 - elapsedMs) / 1000);
+  return {
+    ...challengeState,
+    elapsedMs,
+    secondsLeft,
+    startedAtMs: null,
+    status: secondsLeft === 0 ? 'review' : 'checking',
+  };
+}
+
+/** Begin a new active segment; time spent checking never contributes to the timer. */
+export function resumeChallengeAfterCheck(challengeState: ChallengeState, now = Date.now()): ChallengeState {
+  if (challengeState.status !== 'checking') return challengeState;
+
+  const elapsedMs = getElapsedChallengeMs({ ...challengeState, startedAtMs: null }, now);
+  const secondsLeft = Math.ceil((challengeState.totalSeconds * 1000 - elapsedMs) / 1000);
+  return {
+    ...challengeState,
+    elapsedMs,
+    secondsLeft,
+    startedAtMs: secondsLeft === 0 ? null : now,
+    status: secondsLeft === 0 ? 'review' : 'running',
   };
 }

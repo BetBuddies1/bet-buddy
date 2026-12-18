@@ -3,9 +3,9 @@ import { validatePlayerName } from './validatePlayerName';
 
 describe('validatePlayerName', () => {
   it('accepts a trimmed valid name', () => {
-    expect(validatePlayerName('  Pierre  ')).toEqual({
+    expect(validatePlayerName('  Alex  ')).toEqual({
       ok: true,
-      value: 'Pierre',
+      value: 'Alex',
     });
   });
 

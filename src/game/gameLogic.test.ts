@@ -7,6 +7,7 @@ import {
   passBid,
   raiseBid,
   resolveChallenge,
+  toggleBidJoker,
   validateManualTeams,
 } from './gameLogic';
 import type { Player, Question, Team } from './types';
@@ -112,6 +113,23 @@ describe('gameLogic', () => {
       passedTeamIds: [],
       status: 'bidding',
     });
+  });
+
+  it('guards stakes against free bids, late changes, ineligible tasks and used jokers', () => {
+    const start = createBiddingState(teams, question, 't1');
+    expect(toggleBidJoker(start, question, true, [])).toBe(start);
+    const raised = raiseBid(start, teams, 't1');
+    expect(toggleBidJoker(raised, question, false, [])).toBe(raised);
+    expect(toggleBidJoker(raised, question, true, ['t1'])).toBe(raised);
+    for (const type of ['streak', 'duration'] as const) {
+      expect(toggleBidJoker(raised, { ...question, type }, true, [])).toBe(raised);
+    }
+    expect(toggleBidJoker(raised, { ...question, category: 'koerperlich' }, true, [])).toBe(raised);
+    const handed = endBidTurn(toggleBidJoker(raised, question, true, ['t2']), teams, 't1');
+    expect(toggleBidJoker(handed, question, true, [])).toBe(handed);
+    const challenge = passBid(passBid(handed, teams, 't2'), teams, 't3');
+    expect(challenge.withJoker).toBe(true);
+    expect(toggleBidJoker(challenge, question, true, [])).toBe(challenge);
   });
 
   it('raises the bid for the active team without ending the turn', () => {

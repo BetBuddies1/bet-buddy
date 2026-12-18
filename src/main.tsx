@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById('root')!);
+if (__BB_DEV__) {
+  void import('./dev/DevGame').then(({ DevGame }) => root.render(<StrictMode><DevGame /></StrictMode>));
+} else {
+  root.render(<StrictMode><App /></StrictMode>);
+}

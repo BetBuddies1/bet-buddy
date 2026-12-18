@@ -51,10 +51,10 @@ describe('DrawingBoard', () => {
     expect(captured.has(1)).toBe(true);
     pointer('pointermove', 120, 240);
     pointer('pointerup', 170, 340);
-    expect(container.querySelector('path')?.getAttribute('d')).toBe('M 250 250 L 500 500 L 750 750');
+    expect(container.querySelector('path')?.getAttribute('d')).toBe('M 250 250 Q 500 500 625 625 L 750 750');
     expect(release).toHaveBeenCalledWith(1);
     pointer('pointermove', 200, 400);
-    expect(container.querySelector('path')?.getAttribute('d')).toBe('M 250 250 L 500 500 L 750 750');
+    expect(container.querySelector('path')?.getAttribute('d')).toBe('M 250 250 Q 500 500 625 625 L 750 750');
   });
 
   it('maps touches correctly when the whole screen faces the opposite team', () => {
@@ -89,11 +89,41 @@ describe('DrawingBoard', () => {
     click('Rückgängig');
     expect(container.querySelector('path')?.getAttribute('d')).toBe(originalPath);
     click('Alles löschen');
+    expect(container.querySelectorAll('path')).toHaveLength(1);
+    click('Wirklich?');
+    expect(container.querySelectorAll('path')).toHaveLength(0);
+    click('Rückgängig');
+    expect(container.querySelector('path')?.getAttribute('d')).toBe(originalPath);
+    click('Wiederholen');
     expect(container.querySelectorAll('path')).toHaveLength(0);
     pointer('pointerdown', 220, 140);
     pointer('pointerup', 420, 240);
     render(false, false, 1);
     expect(container.querySelectorAll('path')).toHaveLength(0);
+  });
+
+  it('uses intermediate samples, keeps dot strokes, and discards redo on a new branch', () => {
+    const surface = render();
+    click('Mittel');
+    pointer('pointerdown', 70, 140);
+    const move = new PointerEvent('pointermove', { bubbles: true, clientX: 120, clientY: 240, pointerId: 1 });
+    Object.defineProperty(move, 'getCoalescedEvents', { value: () => [{ clientX: 100, clientY: 300 }] });
+    act(() => surface.dispatchEvent(move));
+    pointer('pointerup', 120, 240);
+    const line = surface.querySelector('path')!;
+    expect(line.getAttribute('d')).toContain('Q 400 650');
+    expect(line.getAttribute('stroke-width')).toBe('9');
+    click('Radierer');
+    pointer('pointerdown', 100, 150);
+    pointer('pointerup', 100, 150);
+    expect(surface.querySelectorAll('path')[1].getAttribute('stroke')).toBe('#fff');
+    click('Rückgängig');
+    click('Dick');
+    pointer('pointerdown', 100, 150);
+    pointer('pointerup', 100, 150);
+    expect(surface.querySelectorAll('path')[1].getAttribute('d')).toContain('l 0.1 0.1');
+    click('Wiederholen');
+    expect(surface.querySelectorAll('path')).toHaveLength(2);
   });
 
   it('locks editing before start and terminates an active pointer as soon as time ends', () => {

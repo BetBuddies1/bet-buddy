@@ -77,6 +77,16 @@ describe('drawing prompt decks', () => {
     }
   });
 
+  it('prioritizes unseen words then older ones, preserving the full set and the shuffled order', () => {
+    const original = createDrawingPromptDeck(categoryQuestion, 'Tiere', seededRandom(42));
+    const seen = [original[4], original[0]];
+    const next = createDrawingPromptDeck(categoryQuestion, 'Tiere', seededRandom(42), seen);
+    expect(next).toEqual([...original.filter(word => !seen.includes(word)), ...seen]);
+    expect(createDrawingPromptDeck(categoryQuestion, 'Tiere', seededRandom(88), next)).toEqual(next);
+    expect(createDrawingPromptDeck(categoryQuestion, 'Sport', seededRandom(42), next))
+      .toEqual(createDrawingPromptDeck(categoryQuestion, 'Sport', seededRandom(42)));
+  });
+
   it('provides a separate logo deck with pictorial brands', () => {
     const deck = createDrawingPromptDeck(logoQuestion);
 

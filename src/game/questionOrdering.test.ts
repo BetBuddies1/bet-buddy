@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrangeQuestionDeck } from './questionOrdering';
+import { arrangeQuestionDeck, mixPartyRounds } from './questionOrdering';
 import type { Question } from './types';
 
 function question(id: string, topicFamily?: string, overrides: Partial<Question> = {}): Question {
@@ -15,6 +15,19 @@ function question(id: string, topicFamily?: string, overrides: Partial<Question>
 }
 
 const ids = (questions: Question[]) => questions.map((entry) => entry.id);
+
+describe('mixPartyRounds', () => {
+  it('uses a fresh game deck for repeated slots and switches between available question topics', () => {
+    const deck = [
+      question('a'), question('b'), question('c', undefined, { category: 'welt-orte' }),
+      question('d'), question('e'), question('f'), question('g', undefined, { category: 'zeichnen', type: 'drawing' }),
+    ];
+    const mixed = mixPartyRounds(deck, 6, () => .5);
+    expect(ids(mixed).slice(0, 6)).toEqual(['a', 'c', 'g', 'b', 'd', 'g']);
+    expect(new Set(ids(mixed))).toEqual(new Set(ids(deck)));
+    expect(mixPartyRounds(deck.slice(0, 2), 6)).toEqual(deck.slice(0, 2));
+  });
+});
 
 describe('arrangeQuestionDeck', () => {
   it('preserves every question and its original object reference exactly once', () => {

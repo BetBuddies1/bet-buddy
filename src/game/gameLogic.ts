@@ -76,7 +76,19 @@ export function raiseBid(
     ...state,
     currentBid: state.currentBid + 1,
     highestBidTeamId: teamId,
+    withJoker: state.highestBidTeamId === teamId ? state.withJoker : undefined,
   };
+}
+
+export function supportsJoker(question: Question) {
+  return question.category !== 'koerperlich' && question.type !== 'duration' && question.type !== 'streak';
+}
+
+export function toggleBidJoker(state: BiddingState, question: Question, enabled: boolean, spent: readonly string[]): BiddingState {
+  // A default bid obtained by everyone passing is never eligible.
+  if (!enabled || !supportsJoker(question) || state.status !== 'bidding'
+    || !canEndBidTurn(state, state.activeTeamId) || spent.includes(state.activeTeamId)) return state;
+  return { ...state, withJoker: !state.withJoker };
 }
 
 export function endBidTurn(
@@ -130,6 +142,7 @@ export function passBid(
       challengeTeamId,
       currentBid: state.currentBid,
       highestBidTeamId: challengeTeamId,
+      withJoker: state.withJoker,
       passedTeamIds,
       status: 'challenge',
     };

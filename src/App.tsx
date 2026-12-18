@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { DevSession } from './dev/DevGame';
 import {
   canEndBidTurn,
   canPassBid,
@@ -7,6 +8,8 @@ import {
   passBid,
   raiseBid,
   resolveChallenge,
+  supportsJoker,
+  toggleBidJoker,
   validateManualTeams,
 } from './game/gameLogic';
 import type { BiddingState, CategoryId, Player, Question, Team } from './game/types';
@@ -23,6 +26,7 @@ import { AppHeader } from './components/AppHeader';
 import { BiddingScreen } from './components/BiddingScreen';
 import { ChallengeScreen } from './components/ChallengeScreen';
 import { DrawingChallenge } from './components/DrawingChallenge';
+import { CardChallenge } from './components/CardChallenge';
 import { FinishedScreen } from './components/FinishedScreen';
 import { RulesScreen } from './components/RulesScreen';
 import { RoundIntroScreen } from './components/RoundIntroScreen';
@@ -30,16 +34,24 @@ import { RoundScoreScreen } from './components/RoundScoreScreen';
 import { SetupScreen } from './components/SetupScreen';
 import { TeamsScreen } from './components/TeamsScreen';
 import { WelcomeScreen } from './components/WelcomeScreen';
-import { defaultSelectedCategories } from './game/categories';
+import { activityOptions, defaultSelectedCategories, topicOptions } from './game/categories';
 import type { ChallengeState } from './game/challengeTypes';
-import { createReadyChallengeState, drawDrawingCategory, getCurrentChallengeTiming } from './game/challengeTiming';
+import {
+  createReadyChallengeState,
+  drawDrawingCategory,
+  getCurrentChallengeTiming,
+  pauseChallengeForCheck,
+  resumeChallengeAfterCheck,
+} from './game/challengeTiming';
 import { getDrawingPromptCount } from './game/drawingPrompts';
+import { getChallengeCardCount, isCardChallenge as usesCards } from './game/challengeCards';
 import {
   formatPointResult,
   type TeamRoundRole,
 } from './game/formatters';
 import { getDuplicatePlayerNameWarning } from './game/playerNames';
 import { getTeamRoundRole } from './game/roundRoles';
+import { mixPartyRounds, partyMode } from './game/questionOrdering';
 import type { SetupStep, TeamDraft } from './game/setupTypes';
 import {
   createInitialTeamDrafts,
@@ -49,9 +61,9 @@ import {
 
 type AppProps = {
   createDeck?: () => Question[];
+  session?: DevSession;
 };
 
-const maxQuestionSkipsPerTeam = 2;
 const activeGameExitMessage =
   'Das laufende Spiel geht verloren. Wirklich zur Startseite zurückkehren?';
 
@@ -63,30 +75,39 @@ const fallbackQuestion: Question = {
   type: 'count',
 };
 
-export default function App({ createDeck = createQuestionDeck }: AppProps) {
-  const [phase, setPhase] = useState<Phase>('welcome');
-  const [setupStep, setSetupStep] = useState<SetupStep>('players');
-  const [playerCount, setPlayerCount] = useState<number | null>(null);
-  const [roundCount, setRoundCount] = useState<number>(6);
+export default function App({ createDeck = createQuestionDeck, session }: AppProps) {
+  const initial = __BB_DEV__ ? session?.initial : undefined;
+  const paused = __BB_DEV__ && !!session?.paused;
+  const [phase, setPhase] = useState<Phase>(initial?.phase ?? 'welcome');
+  const [setupStep, setSetupStep] = useState<SetupStep>(initial?.phase === 'setup' ? 'rules' : 'players');
+  const [playerCount, setPlayerCount] = useState<number | null>(initial?.players.length ?? null);
+  const [roundCount, setRoundCount] = useState(8);
   const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>(
     defaultSelectedCategories,
   );
+  const playedModes = useRef(new Set<string>());
+  const [cardHistory, setCardHistory] = useState<Partial<Record<Question['type'], string[]>>>({});
+  const recentDrawingCategories = useRef<string[]>([]);
   const [includeSpecialQuestions, setIncludeSpecialQuestions] = useState(false);
-  const [playerNames, setPlayerNames] = useState<string[]>([]);
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [teamDrafts, setTeamDrafts] = useState<TeamDraft[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [biddingState, setBiddingState] = useState<BiddingState | null>(null);
-  const [challengeState, setChallengeState] = useState<ChallengeState | null>(null);
-  const [roundIndex, setRoundIndex] = useState(0);
+  const [playerNames, setPlayerNames] = useState<string[]>(() => initial?.players.map(player => player.name) ?? []);
+  const [players, setPlayers] = useState<Player[]>(initial?.players ?? []);
+  const [teamDrafts, setTeamDrafts] = useState<TeamDraft[]>(() => initial ? createTeamDraftsFromTeams(initial.teams) : []);
+  const [teams, setTeams] = useState<Team[]>(initial?.teams ?? []);
+  const [biddingState, setBiddingState] = useState<BiddingState | null>(initial?.bid ?? null);
+  const [challengeState, setChallengeState] = useState<ChallengeState | null>(initial?.challenge ?? null);
+  const [roundIndex, setRoundIndex] = useState((initial?.round ?? 1) - 1);
   const [questionIndex, setQuestionIndex] = useState(0);
-  const [roundDrawingCategory, setRoundDrawingCategory] = useState<string | undefined>();
-  const [questionDeck, setQuestionDeck] = useState<Question[]>(() => createDeck());
-  const [soundsEnabled, setSoundsEnabled] = useState(true);
-  const [message, setMessage] = useState<string | null>(null);
-  const [recentPointTeamIds, setRecentPointTeamIds] = useState<string[]>([]);
-  const [teamQuestionSkipCounts, setTeamQuestionSkipCounts] = useState<Record<string, number>>({});
+  const [roundDrawingCategory, setRoundDrawingCategory] = useState<string | undefined>(initial?.drawingCategory ?? initial?.challenge?.drawingCategory);
+  const [questionDeck, setQuestionDeck] = useState<Question[]>(() => initial?.deck ?? createDeck());
+  const [soundsEnabled, setSoundsEnabled] = useState(!initial);
+  const [message, setMessage] = useState<string | null>(initial?.phase === 'roundScore' ? formatPointResult(initial.teams, ['t1'], initial.teams[0].name, true) : null);
+  const [recentPointTeamIds, setRecentPointTeamIds] = useState<string[]>(initial?.phase === 'roundScore' ? ['t1'] : []);
   const [seenQuestionIds, setSeenQuestionIds] = useState<Set<string>>(() => new Set());
+  const [spentJokers, setSpentJokers] = useState<string[]>([]);
+  const [jokerEnabled, setJokerEnabled] = useState(true);
+  const [lastRoundPoints, setLastRoundPoints] = useState(1);
+  const jokerInGame = jokerEnabled && selectedCategories.some(category => category !== 'koerperlich');
+  const [recap, setRecap] = useState<string | null>(initial?.recap ?? null);
   const gameAudioRef = useRef<GameAudioController | null>(null);
 
   if (gameAudioRef.current === null) {
@@ -95,6 +116,7 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
 
   const gameAudio = gameAudioRef.current;
 
+  const countdownBeat = soundsEnabled ? () => gameAudio.playSound('bid') : undefined;
   const activeQuestion =
     questionDeck.length > 0
       ? questionDeck[questionIndex % questionDeck.length]
@@ -131,15 +153,16 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
       : false;
   const activeTeamCanPassBid =
     biddingState?.status === 'bidding' ? canPassBid(biddingState, biddingState.activeTeamId) : false;
-  const maximumDrawingBid = activeQuestion.type === 'drawing'
+  const isCardChallenge = usesCards(activeQuestion);
+  const quietRound = activeQuestion.type === 'pantomime' || activeQuestion.type === 'describe';
+  const supportsAnswerChecking = activeQuestion.type === 'drawing' || activeQuestion.type === 'flags';
+  const usesTableChallenge = phase === 'challenge' && (isCardChallenge || activeQuestion.type === 'drawing');
+  const isTableChallengePlaying = usesTableChallenge && (challengeState?.status === 'running' || challengeState?.status === 'checking');
+  const maximumBid = activeQuestion.type === 'drawing'
     ? getDrawingPromptCount(activeQuestion, roundDrawingCategory)
-    : undefined;
+    : isCardChallenge ? getChallengeCardCount(activeQuestion) : activeQuestion.maxAnswers;
   const activeTeamCanRaiseBid = biddingState?.status === 'bidding' &&
-    (maximumDrawingBid === undefined || biddingState.currentBid < maximumDrawingBid);
-  const activeTeamRole =
-    biddingState?.status === 'bidding'
-      ? teamRoundRoles.get(biddingState.activeTeamId)
-      : undefined;
+    (maximumBid === undefined || biddingState.currentBid < maximumBid);
   const challengeTeam =
     biddingState?.status === 'challenge'
       ? teamById.get(biddingState.challengeTeamId)
@@ -150,22 +173,20 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
       : undefined;
   const nextQuestionIndex = findNextPlayableQuestionIndex(questionDeck, questionIndex + 1);
   const roundStartingTeam = teams.length > 0 ? teams[roundIndex % teams.length] : undefined;
-  const roundStartingTeamSkipCount =
-    roundStartingTeam === undefined ? 0 : (teamQuestionSkipCounts[roundStartingTeam.id] ?? 0);
-  const roundStartingTeamSkipsLeft = Math.max(
-    0,
-    maxQuestionSkipsPerTeam - roundStartingTeamSkipCount,
-  );
   const canSkipCurrentQuestion =
     phase === 'roundIntro' &&
-    roundStartingTeamSkipsLeft > 0 &&
     nextQuestionIndex !== null &&
     questionDeck.length > 0 &&
     nextQuestionIndex % questionDeck.length !== questionIndex % questionDeck.length;
-  const challengeFacingTeam =
-    biddingState?.status === 'challenge' && usesTableMode
-      ? teams.find((team) => team.id !== biddingState.challengeTeamId)
-      : undefined;
+  // The last team to pass already has the phone. Only two-team games rotate the display.
+  const judgeId = biddingState?.status === 'challenge' ? biddingState.passedTeamIds.at(-1) : undefined;
+  const judgingTeam = judgeId ? teamById.get(judgeId) : undefined;
+  const challengeFacingTeam = usesTableMode ? judgingTeam : undefined;
+  const riskJoker = biddingState?.withJoker && challengeTeam
+    ? <strong className="risk-badge">{challengeState?.status !== 'review' ? 'Risikojoker · 2 Punkte'
+      : challengeWasSuccessful ? 'Joker · +2 für ' + challengeTeam.name
+      : challengeFacingTeam ? 'Joker · +2 für ' + challengeFacingTeam.name : 'Joker · je +2 für alle anderen'}</strong>
+    : null;
   const challengeFacingClass =
     challengeFacingTeam?.id === teams[1]?.id
       ? 'faces-opponent'
@@ -182,7 +203,7 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
   }, [phase, setupStep]);
 
   useEffect(() => {
-    if (!shouldConfirmGameExit) {
+    if (!shouldConfirmGameExit || initial) {
       return undefined;
     }
 
@@ -194,7 +215,7 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
     window.addEventListener('beforeunload', warnBeforeUnload);
 
     return () => window.removeEventListener('beforeunload', warnBeforeUnload);
-  }, [shouldConfirmGameExit]);
+  }, [shouldConfirmGameExit, initial]);
 
   useEffect(() => {
     if (phase !== 'roundIntro' || questionDeck.length === 0) {
@@ -213,7 +234,7 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
   }, [activeQuestion.id, phase, questionDeck.length]);
 
   useEffect(() => {
-    if (challengeState?.status !== 'running') {
+    if (paused || challengeState?.status !== 'running' || challengeState.startedAtMs === null) {
       gameAudio.stopLoop();
       return undefined;
     }
@@ -261,7 +282,7 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
     }, 250);
 
     return () => window.clearInterval(timer);
-  }, [activeQuestion.type, challengeState?.status, gameAudio]);
+  }, [activeQuestion.type, challengeState?.status, challengeState?.startedAtMs, gameAudio, paused]);
 
   useEffect(
     () => () => {
@@ -271,15 +292,20 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
   );
 
   useEffect(() => {
-    if (!soundsEnabled) {
+    if (paused || !soundsEnabled) {
       gameAudio.stopAll();
       return;
     }
 
-    if (challengeState?.status === 'running' && !gameAudio.isLoopRunning()) {
+    if (quietRound) {
+      gameAudio.stopLoop();
+      return;
+    }
+
+    if (challengeState?.status === 'running' && challengeState.startedAtMs !== null && !gameAudio.isLoopRunning()) {
       gameAudio.startLoop(challengeState.secondsLeft);
     }
-  }, [challengeState?.secondsLeft, challengeState?.status, gameAudio, soundsEnabled]);
+  }, [quietRound, challengeState?.secondsLeft, challengeState?.status, challengeState?.startedAtMs, gameAudio, soundsEnabled, paused]);
 
   function choosePlayerCount(count: number) {
     setPlayerCount(count);
@@ -409,19 +435,22 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
   }
 
   function createNextQuestionDeck() {
-    return filterQuestionsForReplay(createDeck(), selectedCategories, {
+    const eligible = filterQuestionsForReplay(createDeck(), selectedCategories, {
       includeSpecialQuestions,
       minimumQuestionCount: roundCount,
       seenQuestionIds,
     });
+    return mixPartyRounds(eligible, roundCount, Math.random, playedModes.current);
   }
 
   function prepareRoundQuestion(question: Question) {
-    setRoundDrawingCategory(
-      question.type === 'drawing'
-        ? question.drawingPrompt === 'category' ? drawDrawingCategory() : 'Markenlogos'
-        : undefined,
-    );
+    if (question.type !== 'drawing' || question.drawingPrompt !== 'category') {
+      setRoundDrawingCategory(question.type === 'drawing' ? 'Markenlogos' : undefined);
+      return;
+    }
+    const topic = drawDrawingCategory(Math.random, recentDrawingCategories.current);
+    recentDrawingCategories.current = [topic, ...recentDrawingCategories.current.filter(name => name !== topic)];
+    setRoundDrawingCategory(topic);
   }
 
   function startGame() {
@@ -457,6 +486,8 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
     }
 
     setTeams(nextTeams);
+    playedModes.current.clear();
+    setSpentJokers([]);
     prepareRoundQuestion(nextQuestionDeck[0]);
     setQuestionDeck(nextQuestionDeck);
     setRoundIndex(0);
@@ -464,7 +495,6 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
     setBiddingState(createBiddingState(nextTeams, nextQuestionDeck[0], nextTeams[0].id));
     setChallengeState(null);
     setRecentPointTeamIds([]);
-    setTeamQuestionSkipCounts({});
     setPhase('roundIntro');
     setMessage(null);
   }
@@ -526,22 +556,26 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
     setMessage(null);
   }
 
+  function changeTracker(amount: number) {
+    setChallengeState((current) => {
+      if (current === null || (current.status === 'ready' && activeQuestion.type !== 'streak')) return current;
+      if (current.status === 'running' && getCurrentChallengeTiming(current).secondsLeft === 0) {
+        return { ...current, secondsLeft: 0, status: 'review' };
+      }
+      return { ...current, count: Math.min(maximumBid ?? Infinity, Math.max(0, current.count + amount)) };
+    });
+  }
+
   function increaseTracker() {
-    setChallengeState((currentChallengeState) =>
-      currentChallengeState === null ||
-      (currentChallengeState.status === 'ready' && activeQuestion.type !== 'streak')
-        ? currentChallengeState
-        : { ...currentChallengeState, count: currentChallengeState.count + 1 },
-    );
+    changeTracker(1);
+  }
+
+  function increaseDoubleTracker() {
+    changeTracker(2);
   }
 
   function decreaseTracker() {
-    setChallengeState((currentChallengeState) =>
-      currentChallengeState === null ||
-      (currentChallengeState.status === 'ready' && activeQuestion.type !== 'streak')
-        ? currentChallengeState
-        : { ...currentChallengeState, count: Math.max(0, currentChallengeState.count - 1) },
-    );
+    changeTracker(-1);
   }
 
   function startChallengeTimer() {
@@ -549,16 +583,38 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
       return;
     }
 
-    if (soundsEnabled) {
+    if (soundsEnabled && !quietRound) {
       gameAudio.startLoop(challengeState.secondsLeft);
     }
     setChallengeState({ ...challengeState, startedAtMs: Date.now(), status: 'running' });
   }
 
+  function returnToQuestionAfterMediaError() {
+    if (challengeState?.status !== 'ready' || !isCardChallenge || !roundStartingTeam) return;
+    gameAudio.stopAll();
+    setChallengeState(null);
+    setBiddingState(createBiddingState(teams, activeQuestion, roundStartingTeam.id));
+    setPhase('roundIntro');
+    setMessage('Challenge nicht gestartet. Versucht es erneut oder überspringt die Frage. Es wurden keine Punkte vergeben.');
+  }
+
+  function pauseForAnswerCheck() {
+    if (!supportsAnswerChecking) return;
+    const now = Date.now();
+    gameAudio.stopLoop(0);
+    setChallengeState((current) => current === null ? current : pauseChallengeForCheck(current, now));
+  }
+
+  function resumeAfterAnswerCheck() {
+    if (!supportsAnswerChecking) return;
+    const now = Date.now();
+    setChallengeState((current) => current === null ? current : resumeChallengeAfterCheck(current, now));
+  }
+
   function reviewChallengeResult() {
     setChallengeState((currentChallengeState) =>
       currentChallengeState === null ||
-      (currentChallengeState.status === 'ready' && activeQuestion.type !== 'streak' && activeQuestion.type !== 'drawing')
+      (currentChallengeState.status === 'ready' && activeQuestion.type !== 'streak' && activeQuestion.type !== 'drawing' && !isCardChallenge)
         ? currentChallengeState
         : { ...currentChallengeState, status: 'review' },
     );
@@ -581,22 +637,31 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
     });
   }
 
-  function confirmChallengeResult() {
-    if (biddingState?.status !== 'challenge' || challengeState === null) {
-      return;
-    }
-
-    applyChallengeResult(challengeState.count >= biddingState.currentBid);
+  function confirmCardResult(seen: string[]) {
+    setCardHistory(previous => {
+      const earlier = previous[activeQuestion.type] ?? [];
+      return { ...previous, [activeQuestion.type]: [...earlier.filter(id => !seen.includes(id)), ...seen] };
+    });
+    confirmChallengeResult();
   }
 
-  function applyChallengeResult(wasSuccessful: boolean) {
-    if (biddingState?.status !== 'challenge') {
+  function confirmChallengeResult() {
+    if (biddingState?.status !== 'challenge' || challengeState?.status !== 'review') {
       return;
     }
 
+    const wasSuccessful = challengeState.count >= biddingState.currentBid;
     const challengeTeamName =
       teamById.get(biddingState.challengeTeamId)?.name ?? 'Das aktive Team';
-    const countedValue = wasSuccessful ? biddingState.currentBid : biddingState.currentBid - 1;
+    const roundPoints = biddingState.withJoker ? 2 : 1;
+    setLastRoundPoints(roundPoints);
+    if (biddingState.withJoker) setSpentJokers(ids => [...ids, biddingState.challengeTeamId]);
+    const mode = partyMode(activeQuestion);
+    if (mode) playedModes.current.add(mode);
+    const countedValue = challengeState.count;
+    const performer = challengeTeamRole?.challengePlayer.name ?? challengeTeamName;
+    const unit = activeQuestion.type === 'duration' ? ' Sekunden' : '';
+    setRecap(`${performer} · ${countedValue} von ${biddingState.currentBid}${unit}`);
     const winnerIds = resolveChallenge(
       teams,
       biddingState.challengeTeamId,
@@ -604,7 +669,7 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
       biddingState.currentBid,
     );
     const nextTeams = teams.map((team) =>
-      winnerIds.includes(team.id) ? { ...team, score: team.score + 1 } : team,
+      winnerIds.includes(team.id) ? { ...team, score: team.score + roundPoints } : team,
     );
 
     if (soundsEnabled) {
@@ -617,7 +682,7 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
 
     setPhase(currentRound >= roundCount ? 'finished' : 'roundScore');
 
-    setMessage(formatPointResult(teams, winnerIds, challengeTeamName, wasSuccessful));
+    setMessage(formatPointResult(teams, winnerIds, challengeTeamName, wasSuccessful, roundPoints));
   }
 
   function startNextRound() {
@@ -661,13 +726,14 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
     const resetTeams = teams.map((team) => ({ ...team, score: 0 }));
 
     setTeams(resetTeams);
+    playedModes.current.clear();
+    setSpentJokers([]);
     prepareRoundQuestion(nextQuestionDeck[0]);
     setQuestionDeck(nextQuestionDeck);
     setRoundIndex(0);
     setQuestionIndex(0);
     setChallengeState(null);
     setRecentPointTeamIds([]);
-    setTeamQuestionSkipCounts({});
     setBiddingState(createBiddingState(resetTeams, nextQuestionDeck[0], resetTeams[0].id));
     setPhase('roundIntro');
     setMessage(null);
@@ -696,11 +762,6 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
       return;
     }
 
-    if (roundStartingTeamSkipsLeft <= 0) {
-      setMessage(`${roundStartingTeam.name} hat keine Skips mehr.`);
-      return;
-    }
-
     const nextPlayableQuestionIndex = findNextPlayableQuestionIndex(questionDeck, questionIndex + 1);
 
     if (
@@ -711,10 +772,6 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
       return;
     }
 
-    setTeamQuestionSkipCounts((currentCounts) => ({
-      ...currentCounts,
-      [roundStartingTeam.id]: (currentCounts[roundStartingTeam.id] ?? 0) + 1,
-    }));
     moveToQuestionInCurrentRound(nextPlayableQuestionIndex, 'Frage übersprungen.');
   }
 
@@ -758,7 +815,12 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
     setPhase('welcome');
     setSetupStep('players');
     setPlayerCount(null);
-    setRoundCount(6);
+    setRoundCount(8);
+    setJokerEnabled(true);
+    setCardHistory({});
+    recentDrawingCategories.current = [];
+    playedModes.current.clear();
+    setSpentJokers([]);
     setSelectedCategories(defaultSelectedCategories);
     setPlayerNames([]);
     setPlayers([]);
@@ -771,12 +833,24 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
     setQuestionDeck(createDeck());
     setRoundDrawingCategory(undefined);
     setRecentPointTeamIds([]);
-    setTeamQuestionSkipCounts({});
     setMessage(null);
   }
 
   return (
-    <main className={`app-shell ${phase === 'challenge' && activeQuestion.type === 'drawing' ? 'drawing-active' : ''}`}>
+    <>
+    {__BB_DEV__ && session && session.render({
+      phase, round: currentRound, question: activeQuestion, biddingState, challengeState,
+      setClock(running) {
+        const now = Date.now();
+        setChallengeState(current => {
+          if (current?.status !== 'running') return current;
+          if (running) return { ...current, startedAtMs: now };
+          const frozen = pauseChallengeForCheck(current, now);
+          return frozen.status === 'checking' ? { ...frozen, status: 'running' } : frozen;
+        });
+      },
+    })}
+    <main inert={paused || undefined} className={`app-shell ${phase === 'challenge' && activeQuestion.type === 'drawing' ? 'drawing-active' : ''} ${usesTableChallenge ? 'table-challenge-active' : ''} ${isTableChallengePlaying ? 'table-challenge-playing' : ''}`}>
       <div className="ambient-shapes" aria-hidden="true">
         <span className="shape shape-ribbon" />
         <span className="shape shape-pill" />
@@ -809,6 +883,8 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
 
       {phase === 'setup' ? (
         <SetupScreen
+          jokerEnabled={jokerEnabled}
+          onToggleJoker={() => setJokerEnabled(enabled => !enabled)}
           duplicatePlayerNameWarning={duplicatePlayerNameWarning}
           onBackToPlayers={() => setSetupStep('players')}
           onChoosePlayerCount={choosePlayerCount}
@@ -816,6 +892,12 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
           onChooseQuestionLevel={chooseQuestionLevel}
           onContinueToRules={continueToRules}
           onPrepareTeams={prepareTeams}
+          onSelectGroup={(group, enabled) => {
+            const ids = (group === 'topics' ? topicOptions : activityOptions).map(option => option.id);
+            const other = selectedCategories.filter(id => !ids.includes(id));
+            if (enabled || other.length) setSelectedCategories(enabled ? [...other, ...ids] : other);
+            setMessage(null);
+          }}
           onToggleCategory={toggleCategory}
           onUpdatePlayerName={updatePlayerName}
           playerCount={playerCount}
@@ -851,20 +933,21 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
           question={activeQuestion}
           roundCount={roundCount}
           roundStartingTeam={roundStartingTeam}
-          roundStartingTeamSkipsLeft={roundStartingTeamSkipsLeft}
           usesMirroredRoundIntro={usesMirroredRoundIntro}
         />
       ) : null}
 
       {phase === 'bidding' && biddingState?.status === 'bidding' ? (
         <BiddingScreen
+          jokerAvailable={jokerInGame && supportsJoker(activeQuestion)
+            ? !spentJokers.includes(biddingState.activeTeamId) : undefined}
+          onToggleJoker={() => setBiddingState(state => state && toggleBidJoker(state, activeQuestion, jokerInGame, spentJokers))}
           activeTeamCanEndBidTurn={activeTeamCanEndBidTurn}
           activeTeamCanPassBid={activeTeamCanPassBid}
           activeTeamCanRaiseBid={activeTeamCanRaiseBid}
-          activeTeamRole={activeTeamRole}
           biddingState={biddingState}
           drawingCategory={roundDrawingCategory}
-          maximumDrawingBid={maximumDrawingBid}
+          maximumBid={maximumBid}
           onEndBidTurn={handleEndBidTurn}
           onPassBid={handlePassBid}
           onRaiseBid={handleRaiseBid}
@@ -879,11 +962,18 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
       {phase === 'challenge' && biddingState?.status === 'challenge' ? (
         activeQuestion.type === 'drawing' && challengeState !== null ? (
           <DrawingChallenge
+            history={cardHistory.drawing}
+            riskJoker={riskJoker}
+            paused={paused}
+            onPauseForRead={pauseForAnswerCheck}
+            onResumeAfterRead={resumeAfterAnswerCheck}
+            onCountdownBeat={countdownBeat}
+            key={`${roundIndex}:${activeQuestion.id}`}
             question={activeQuestion}
             challengeState={challengeState}
             challengeTeam={challengeTeam}
             challengeTeamRole={challengeTeamRole}
-            judgingTeam={challengeFacingTeam}
+            judgingTeam={judgingTeam}
             facingClass={usesTableMode && challengeTeam?.id === teams[1]?.id ? 'faces-opponent' : 'faces-home'}
             currentBid={biddingState.currentBid}
             wasSuccessful={challengeWasSuccessful}
@@ -891,12 +981,36 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
             onIncrease={increaseTracker}
             onDecrease={decreaseTracker}
             onReview={reviewChallengeResult}
-            onConfirm={confirmChallengeResult}
+            onConfirm={confirmCardResult}
+          />
+        ) : isCardChallenge && challengeState !== null ? (
+          <CardChallenge
+            history={cardHistory[activeQuestion.type]}
+            riskJoker={riskJoker}
+            key={`${roundIndex}:${activeQuestion.id}`}
+            question={activeQuestion}
+            challengeState={challengeState}
+            challengeTeam={challengeTeam}
+            challengeTeamRole={challengeTeamRole}
+            judgingTeam={judgingTeam}
+            facingClass={usesTableMode && challengeTeam?.id === teams[1]?.id ? 'faces-opponent' : 'faces-home'}
+            currentBid={biddingState.currentBid}
+            wasSuccessful={challengeWasSuccessful}
+            onStart={startChallengeTimer}
+            onReturnToQuestion={returnToQuestionAfterMediaError}
+            onPauseForCheck={pauseForAnswerCheck}
+            onResumeAfterCheck={resumeAfterAnswerCheck}
+            onIncrease={increaseTracker}
+            onDecrease={decreaseTracker}
+            onReview={reviewChallengeResult}
+            onConfirm={confirmCardResult}
           />
         ) : <ChallengeScreen
+          riskJoker={riskJoker}
           biddingState={biddingState}
           challengeFacingClass={challengeFacingClass}
           challengeFacingTeam={challengeFacingTeam}
+          judgingTeam={judgingTeam}
           challengeState={challengeState}
           challengeTeam={challengeTeam}
           challengeTeamRole={challengeTeamRole}
@@ -904,6 +1018,7 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
           onConfirmChallengeResult={confirmChallengeResult}
           onDecreaseTracker={decreaseTracker}
           onIncreaseTracker={increaseTracker}
+          onIncreaseDoubleTracker={increaseDoubleTracker}
           onReviewChallengeResult={reviewChallengeResult}
           onStartChallengeTimer={startChallengeTimer}
           onStopDurationChallenge={stopDurationChallenge}
@@ -913,8 +1028,12 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
 
       {phase === 'roundScore' ? (
         <RoundScoreScreen
+          roundPoints={lastRoundPoints}
+          spentJokers={jokerInGame ? spentJokers : undefined}
           message={message}
           onStartNextRound={startNextRound}
+          recap={recap}
+          nextTeam={teams[currentRound % teams.length]?.name}
           players={players}
           recentPointTeamIds={recentPointTeamIds}
           teams={teams}
@@ -923,6 +1042,11 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
 
       {phase === 'finished' ? (
         <FinishedScreen
+          lastRiskResult={lastRoundPoints === 2 ? message : null}
+          onCountdownBeat={countdownBeat}
+          paused={paused}
+          onWinTie={winner => setTeams(current => current.map(team =>
+            team.id === winner.id ? { ...team, score: team.score + 1 } : team))}
           onEditReplaySettings={editReplaySettings}
           onReplayGame={replayGame}
           onResetGame={resetGame}
@@ -937,5 +1061,6 @@ export default function App({ createDeck = createQuestionDeck }: AppProps) {
         </p>
       ) : null}
     </main>
+    </>
   );
 }

@@ -1,0 +1,75 @@
+#root:has(.dev-bar, .dev-preview) { --bar: 44px; padding-top: var(--bar); }
+.dev-preview {
+  height: calc(100dvh - var(--bar)); display: grid;
+  grid-template-rows: 0 auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr);
+  background: #070e1c; padding: 0 8px 12px;
+}
+.dev-size {
+  text-align: center; padding: 10px 0; color: #b1c6de;
+  font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.dev-size strong { color: #eef6ff; margin-right: 6px; }
+.dev-stage {
+  display: grid; place-items: center; overflow: clip;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.dev-stage iframe { display: block; border: 0; outline: 1px solid #375679; box-shadow: 0 8px 36px #0006; }
+.dev-bar button[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); background: #0f3656; }
+.dev-bar ~ .app-shell { min-height: calc(100dvh - var(--bar)); }
+.dev-bar ~ .app-shell.table-challenge-active { min-height: 0; height: calc(100dvh - var(--bar)); }
+.dev-bar {
+  position: fixed; inset: 0 0 auto; z-index: 20; height: var(--bar);
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 4px 8px; background: #041129; border-bottom: 1px solid #224268;
+  font-size: 13px;
+}
+.dev-bar strong { letter-spacing: .12em; color: var(--cyan); font-size: 11px; }
+.dev-bar select, .dev-bar button {
+  flex: none; width: auto; height: 35px; min-height: 0; min-width: 35px; padding: 0 9px;
+  color: #eef6ff; background: #0e2648; border: 1px solid #375679; border-radius: 8px;
+  font-size: inherit; margin: 0; white-space: nowrap;
+}
+.dev-bar select { flex: 0 1 205px; min-width: 0; appearance: auto; }
+.dev-bar .dev-capture { color: #101e34; background: #76dbff; font-weight: 750; }
+.dev-bar kbd { font: inherit; opacity: .8; }
+@media (max-width: 430px) {
+  .dev-bar strong { display: none; }
+  .dev-bar { gap: 4px; padding-inline: 4px; }
+  .dev-bar button { padding-inline: 6px; }
+}
+.dev-bar output {
+  position: absolute; top: 48px; padding: 8px 12px; background: #07162a; color: white; border-radius: 8px;
+  pointer-events: none; animation: dev-fade .3s 2s forwards;
+}
+@keyframes dev-fade { to { opacity: 0; } }
+body:has(.dev-dialog ~ main[inert]) { overflow: hidden; }
+.dev-dialog ~ main[inert] *, .dev-dialog ~ main[inert] *::before { animation-play-state: paused !important; }
+.dev-dialog {
+  box-sizing: border-box; padding: 20px; width: min(420px, 94vw); max-height: 94dvh;
+  color: var(--text); background: #091c3b; border: 1px solid #38638c; border-radius: 18px;
+  box-shadow: 0 16px 70px #0009;
+}
+.dev-dialog::backdrop { background: #010a1ec7; }
+.dev-dialog h2 { font-size: 1.2rem; margin: 0; }
+.dev-dialog p { font-size: .82rem; color: #c2d6ee; margin: 10px 0; }
+.dev-dialog img { display: block; width: 100%; height: min(25dvh, 185px); background: var(--bg-deep); border-radius: 8px; object-fit: contain; }
+.dev-dialog textarea {
+  width: 100%; min-height: 90px; resize: vertical; font: inherit; font-size: 16px; margin-top: 12px;
+  background: #05122b; color: white; border: 1px solid var(--cyan); border-radius: 8px; padding: 10px;
+}
+.dev-dialog div { display: flex; justify-content: space-between; gap: 8px; }
+.dev-dialog button { min-width: 0; font-size: .85rem; padding: 8px 12px; }
+
+@media (min-width: 540px) and (max-height: 480px) {
+  .dev-dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(245px, 1.2fr);
+    gap: 8px 16px;
+    width: min(94vw, 680px);
+    padding: 14px;
+  }
+  .dev-dialog img { height: 100%; max-height: 38dvh; grid-area: 1 / 1 / 4; }
+  .dev-dialog p { margin: 0; font-size: .76rem; }
+  .dev-dialog p[role="status"], .dev-dialog div { grid-column: 1 / -1; }
+  .dev-dialog textarea { min-height: 58px; margin: 0; }
+}

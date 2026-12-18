@@ -18,11 +18,14 @@ export function getInitialChallengeSeconds(question: Question, currentBid: numbe
 }
 
 export function formatChallengeGoal(currentBid: number, question: Question) {
+  if (question.scoring === 'airport') return `${currentBid} ${currentBid === 1 ? 'Punkt' : 'Punkte'}`;
+  if (question.type === 'flags') return `${currentBid} ${currentBid === 1 ? 'Flagge' : 'Flaggen'}`;
+  if (question.type === 'pantomime') return `${currentBid} ${currentBid === 1 ? 'Szene' : 'Szenen'}`;
   if (question.type === 'duration') {
     return formatSeconds(currentBid);
   }
 
-  if (question.type === 'drawing') {
+  if (question.type === 'drawing' || question.type === 'describe') {
     return `${currentBid} ${currentBid === 1 ? 'Begriff' : 'Begriffe'}`;
   }
 
@@ -34,6 +37,9 @@ export function formatChallengeGoal(currentBid: number, question: Question) {
 }
 
 export function getBidAmountDisplay(currentBid: number, question: Question) {
+  if (question.scoring === 'airport') return { value: String(currentBid), unit: currentBid === 1 ? 'Punkt' : 'Punkte' };
+  if (question.type === 'flags') return { value: String(currentBid), unit: currentBid === 1 ? 'Flagge' : 'Flaggen' };
+  if (question.type === 'pantomime') return { value: String(currentBid), unit: currentBid === 1 ? 'Szene' : 'Szenen' };
   if (question.type === 'duration') {
     return {
       value: currentBid.toString(),
@@ -41,7 +47,7 @@ export function getBidAmountDisplay(currentBid: number, question: Question) {
     };
   }
 
-  if (question.type === 'drawing') {
+  if (question.type === 'drawing' || question.type === 'describe') {
     return {
       value: currentBid.toString(),
       unit: currentBid === 1 ? 'Begriff' : 'Begriffe',
@@ -70,10 +76,14 @@ export function formatChallengeTimer(question: Question, challengeState: Challen
     return `Zeichenzeit: ${challengeState.secondsLeft} Sekunden`;
   }
 
-  return `Timer: ${challengeState.secondsLeft} Sekunden`;
+  return `Timer: ${formatSeconds(challengeState.secondsLeft)}`;
 }
 
 export function formatRoundTimeLimit(question: Question) {
+  if (question.type === 'flags') {
+    return `${question.timeLimit} Sekunden Ratezeit`;
+  }
+
   if (question.type === 'duration') {
     return 'Einsatz zählt';
   }
@@ -91,6 +101,7 @@ export function formatChallengeProgress(
   currentBid: number,
   isReview = false,
 ) {
+  if (question.scoring === 'airport') return `Punkte: ${count} / Einsatz ${currentBid}`;
   if (question.type === 'duration') {
     return `Gemessen: ${formatSeconds(count)} / Einsatz ${formatSeconds(currentBid)}`;
   }
@@ -110,15 +121,16 @@ export function formatSeconds(seconds: number) {
   return `${seconds} ${seconds === 1 ? 'Sekunde' : 'Sekunden'}`;
 }
 
-export function formatQuestionSkipAction(team: Team | undefined, skipsLeft: number) {
+export function formatQuestionSkipAction(team: Team | undefined) {
   if (team === undefined) {
     return 'Frage überspringen';
   }
 
-  return `Frage überspringen (${team.name}: ${skipsLeft} übrig)`;
+  return `Frage überspringen (${team.name})`;
 }
 
 export function formatIncreaseTrackerLabel(question: Question) {
+  if (question.scoring === 'airport') return '+1 Punkt';
   if (question.type === 'duration') {
     return '+1 Sekunde';
   }
@@ -135,6 +147,7 @@ export function formatIncreaseTrackerLabel(question: Question) {
 }
 
 export function formatDecreaseTrackerLabel(question: Question) {
+  if (question.scoring === 'airport') return '-1 Punkt';
   if (question.type === 'duration') {
     return '-1 Sekunde';
   }
@@ -151,9 +164,10 @@ export function formatPointResult(
   winnerIds: string[],
   challengeTeamName: string,
   wasSuccessful: boolean,
+  points = 1,
 ) {
   if (wasSuccessful) {
-    return `${challengeTeamName} bekommt 1 Punkt.`;
+    return `${challengeTeamName} bekommt ${formatPoints(points)}.`;
   }
 
   const winnerNames = teams
@@ -161,14 +175,14 @@ export function formatPointResult(
     .map((team) => team.name);
 
   if (winnerNames.length === 1) {
-    return `${winnerNames[0]} bekommt 1 Punkt.`;
+    return `${winnerNames[0]} bekommt ${formatPoints(points)}.`;
   }
 
   if (winnerNames.length === teams.length - 1) {
-    return `Alle Teams außer ${challengeTeamName} bekommen 1 Punkt.`;
+    return `Alle Teams außer ${challengeTeamName} bekommen ${points === 1 ? '' : 'je '}${formatPoints(points)}.`;
   }
 
-  return `${winnerNames.join(' und ')} bekommen je 1 Punkt.`;
+  return `${winnerNames.join(' und ')} bekommen je ${formatPoints(points)}.`;
 }
 
 export function formatFinaleHeading(teams: Team[]) {
@@ -207,7 +221,7 @@ export function formatCompactScoreSummary(teams: Team[]) {
 }
 
 export function formatBiddingRole(role: TeamRoundRole) {
-  return `${role.bidder.name} bietet für ${role.challengePlayer.name}`;
+  return `${role.bidder.name} bietet · ${role.challengePlayer.name} liefert`;
 }
 
 export function formatBiddingTurnLabel(team: Team | undefined, role: TeamRoundRole | undefined) {
@@ -226,18 +240,8 @@ export function formatChallengeRoleContext(team: Team | undefined, role: TeamRou
   return `${role.bidder.name} hat für ${team?.name ?? 'das Team'} geboten`;
 }
 
-export function formatBidStatus(
-  activeTeam: Team | undefined,
-  holdingTeam: Team | undefined,
-  activeTeamRole?: TeamRoundRole,
-) {
-  if (holdingTeam) {
-    return `${holdingTeam.name} hält den Einsatz`;
-  }
-
-  return activeTeamRole
-    ? formatBiddingRole(activeTeamRole)
-    : `${activeTeam?.name ?? 'Aktives Team'} ist dran`;
+export function formatBidStatus(holdingTeam: Team) {
+  return `${holdingTeam.name} hält den Einsatz`;
 }
 
 export function getSoleWinningTeam(teams: Team[]) {

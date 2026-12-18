@@ -1,4 +1,5 @@
 import type { ChallengeState } from '../game/challengeTypes';
+import { isFinalCountdown } from '../game/challengeTiming';
 import {
   formatChallengeGoal,
   formatChallengePerformer,
@@ -12,13 +13,16 @@ import {
 import type { BiddingState, Question, Team } from '../game/types';
 import { AnswerRules } from './AnswerRules';
 import { ChallengeIllustration } from './ChallengeIllustration';
+import { QuestionGuidance } from './QuestionGuidance';
 
 type ActiveChallengeState = Extract<BiddingState, { status: 'challenge' }>;
 
 type ChallengeScreenProps = {
+  riskJoker?: React.ReactNode;
   biddingState: ActiveChallengeState;
   challengeFacingClass: string;
   challengeFacingTeam: Team | undefined;
+  judgingTeam?: Team;
   challengeState: ChallengeState | null;
   challengeTeam: Team | undefined;
   challengeTeamRole: TeamRoundRole | undefined;
@@ -26,6 +30,7 @@ type ChallengeScreenProps = {
   onConfirmChallengeResult: () => void;
   onDecreaseTracker: () => void;
   onIncreaseTracker: () => void;
+  onIncreaseDoubleTracker: () => void;
   onReviewChallengeResult: () => void;
   onStartChallengeTimer: () => void;
   onStopDurationChallenge: () => void;
@@ -33,9 +38,11 @@ type ChallengeScreenProps = {
 };
 
 export function ChallengeScreen({
+  riskJoker,
   biddingState,
   challengeFacingClass,
   challengeFacingTeam,
+  judgingTeam,
   challengeState,
   challengeTeam,
   challengeTeamRole,
@@ -43,6 +50,7 @@ export function ChallengeScreen({
   onConfirmChallengeResult,
   onDecreaseTracker,
   onIncreaseTracker,
+  onIncreaseDoubleTracker,
   onReviewChallengeResult,
   onStartChallengeTimer,
   onStopDurationChallenge,
@@ -64,9 +72,11 @@ export function ChallengeScreen({
         {challengeTeamRole ? (
           <p className="round-meta">
             {formatChallengeRoleContext(challengeTeam, challengeTeamRole)}
+            {!challengeFacingTeam && judgingTeam && <> · <strong>{judgingTeam.name} zählt mit</strong></>}
           </p>
         ) : null}
         <p className="round-meta">{question.text}</p>
+        <QuestionGuidance question={question} />
         {challengeState?.drawingCategory ? (
           <p className="drawing-category-callout">
             <span>Zeichen-Kategorie</span>
@@ -74,6 +84,7 @@ export function ChallengeScreen({
           </p>
         ) : null}
         <ChallengeIllustration question={question} />
+        {riskJoker}
         {challengeState?.status === 'running' ? (
           <div className="challenge-running-indicator" role="status">
             <span aria-hidden="true" />
@@ -84,10 +95,18 @@ export function ChallengeScreen({
           <>
             <div className="challenge-metrics">
               {question.type !== 'streak' ? (
-                <p className="timer-value">{formatChallengeTimer(question, challengeState)}</p>
+                <p className="timer-value" data-countdown={isFinalCountdown(challengeState)}>
+                  <span className="visually-hidden">{formatChallengeTimer(question, challengeState)}</span>
+                  <span aria-hidden="true">{question.type === 'duration' ? 'Restzeit' : 'Timer'}</span>
+                  <strong aria-hidden="true">{challengeState.secondsLeft} s</strong>
+                </p>
               ) : null}
-              <p className="tracker-value">
-                {formatChallengeProgress(question, challengeState.count, biddingState.currentBid)}
+              <p className="tracker-value" key={challengeState.count}
+                data-reached={challengeState.count >= biddingState.currentBid}>
+                <span className="visually-hidden">{formatChallengeProgress(question, challengeState.count, biddingState.currentBid)}</span>
+                <span aria-hidden="true">{question.type === 'duration' ? 'Gehalten' : question.type === 'streak'
+                  ? 'Treffer in Folge' : question.scoring === 'airport' ? 'Punkte' : 'Treffer'}</span>
+                <strong aria-hidden="true">{challengeState.count} / {biddingState.currentBid}{question.type === 'duration' && ' s'}</strong>
               </p>
             </div>
             {question.type === 'streak' && challengeState.status !== 'review' ? (
@@ -145,6 +164,9 @@ export function ChallengeScreen({
                 >
                   {formatIncreaseTrackerLabel(question)}
                 </button>
+                {question.scoring === 'airport' ? (
+                  <button className="secondary-action tracker-action" disabled={challengeState.status === 'ready'} onClick={onIncreaseDoubleTracker} type="button">Vollständiger Name +2</button>
+                ) : null}
               </div>
             ) : null}
             {challengeState.status !== 'review' && question.type !== 'streak' ? (
@@ -213,6 +235,9 @@ export function ChallengeScreen({
                   >
                     {formatIncreaseTrackerLabel(question)}
                   </button>
+                  {question.scoring === 'airport' ? (
+                    <button className="secondary-action tracker-action" onClick={onIncreaseDoubleTracker} type="button">Vollständiger Name +2</button>
+                  ) : null}
                 </div>
                 <button
                   className={challengeWasSuccessful ? 'primary-action' : 'danger-action'}

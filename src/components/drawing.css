@@ -1,54 +1,16 @@
-.app-shell.drawing-active {
-  box-sizing: border-box;
-  height: 100dvh;
-  min-height: 0;
-  grid-template-rows: auto minmax(0, 1fr);
-  align-content: stretch;
-  gap: 8px;
-  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  overflow: hidden;
-}
-
-.drawing-active .game-header {
-  display: block;
-}
-
-.drawing-active .game-header .brand-lockup {
-  display: none;
-}
-
-.drawing-active .game-header .header-copy {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 6px;
-}
-
-.drawing-active .game-hud {
-  display: flex;
-  justify-content: flex-start;
-  gap: 4px 8px;
-  font-size: 0.7rem;
-}
-
-.drawing-active .header-sound-action,
-.drawing-active .header-home-action {
-  min-height: 40px;
-  padding: 6px 8px;
-  font-size: 0.7rem;
-  line-height: 1.1;
-}
-
 .drawing-challenge {
   position: relative;
   z-index: 1;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  width: 100%;
+  height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 10px;
-  border: 1px solid rgb(83 215 255 / 65%);
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid rgb(83 215 255 / 45%);
   border-radius: 14px;
   background: #061a3d;
   color: #fff;
@@ -58,38 +20,80 @@
   transform: rotate(180deg);
 }
 
-.drawing-challenge__header h2 {
-  margin: 0;
-  font-size: clamp(0.9rem, 3.8vw, 1.25rem);
-  line-height: 1.2;
-  overflow-wrap: anywhere;
+.drawing-challenge__table {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
 }
 
-.drawing-challenge__header p {
-  margin: 3px 0 0;
+.drawing-side {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 6px;
+}
+
+.drawing-side--judge {
+  transform: rotate(180deg);
+}
+
+.drawing-side__label,
+.drawing-side__status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drawing-side__label {
+  min-height: 28px;
+  color: #bdd0ea;
   font-size: 0.75rem;
-  line-height: 1.25;
+  font-weight: 650;
+}
+
+.drawing-side__label > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .drawing-challenge__metrics {
   display: flex;
+  flex: 1;
   align-items: baseline;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 4px;
-  font-size: 0.85rem;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .drawing-challenge__metrics strong {
   color: #b5ff48;
-  font-size: 1.6rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  font-size: 1.85rem;
+}
+
+.drawing-challenge__metrics small {
+  color: #bdd0ea;
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.drawing-challenge__metrics strong small {
+  margin-left: 3px;
+  color: inherit;
+  font-size: 0.9rem;
 }
 
 .drawing-board {
-  flex: 1;
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 6px;
   min-height: 0;
@@ -111,117 +115,342 @@
   cursor: crosshair;
 }
 
-.drawing-board__tools,
-.drawing-actions {
+.drawing-board__tools {
   display: grid;
+  flex: 0 0 auto;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
+.drawing-board__surface > svg { pointer-events: none; }
+
 .drawing-challenge button {
-  min-height: 44px;
+  min-height: 48px;
   min-width: 0;
   margin: 0;
   padding: 8px;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   line-height: 1.15;
   touch-action: manipulation;
 }
 
+.drawing-board__tools {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
 .drawing-board__tools button {
-  padding: 6px;
-  font-size: 0.75rem;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 46px;
+  padding: 3px 0;
+  font-size: clamp(9px, 2.8vw, 12px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.025em;
+  color: #e2efff;
+  background: #102d54;
+  border: 1px solid #37557a;
+}
+
+.drawing-board__tools svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.drawing-board__tools .redo { transform: scaleX(-1); }
+.drawing-board__tools button[aria-pressed="true"] { color: #031b37; background: var(--cyan); border-color: #b6ecff; }
+.drawing-board__tools button[data-confirm="true"] { background: #831e36; color: white; border-color: #ff91a2; }
+.drawing-board__tools button:disabled { opacity: .5; }
+.drawing-board__tools button:active:not(:disabled) { transform: scale(.96); }
+
+@media (max-width: 340px) {
+  .drawing-board__tools { gap: 2px; }
+  .drawing-board__tools button { font-size: 8.5px; }
+}
+
+.drawing-challenge .drawing-info-button {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #bdd0ea;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.drawing-side__label .drawing-info-button {
+  margin-block: -8px;
 }
 
 .drawing-challenge .drawing-finish {
-  flex: 0 0 auto;
   width: 100%;
-  min-height: 40px;
-  padding: 6px;
   border: 1px solid rgb(255 255 255 / 30%);
   border-radius: 8px;
   background: transparent;
   color: #d7e5fa;
-  font-size: 0.75rem;
+  font-size: 0.85rem;
 }
 
-.drawing-secret,
-.drawing-review {
+.drawing-secret {
   display: flex;
   flex: 1;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 14px;
+  gap: 12px;
   min-height: 0;
   overflow: auto;
+  padding: 8px;
   text-align: center;
 }
 
-.drawing-secret > *,
-.drawing-review > * {
+.drawing-secret > * {
   flex-shrink: 0;
 }
 
-.drawing-secret > :first-child,
-.drawing-review > :first-child {
+.drawing-secret > :first-child {
   margin-top: auto;
 }
 
-.drawing-secret > :last-child,
-.drawing-review > :last-child {
+.drawing-secret > :last-child {
   margin-bottom: auto;
 }
 
 .drawing-secret h3,
-.drawing-review h3 {
+.drawing-info h3 {
   margin: 0;
   font-size: 1.2rem;
   line-height: 1.25;
 }
 
 .drawing-secret p,
-.drawing-review p {
+.drawing-info p {
   margin: 0;
   font-size: 0.9rem;
   line-height: 1.4;
 }
 
 .drawing-secret .drawing-secret__word {
-  padding: 16px 8px;
-  border: 2px dashed #b5ff48;
+  padding: 14px 8px;
+  border: 1px solid #8ccf45;
+  background: linear-gradient(135deg, #123f4a, #0d2b45);
   border-radius: 10px;
   color: #b5ff48;
-  font-size: clamp(1.5rem, 7vw, 2.3rem);
+  font-size: clamp(1.4rem, 7vw, 2.3rem);
   font-weight: 800;
   overflow-wrap: anywhere;
 }
 
+.reading-clock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 5px 12px 10px;
+  border-radius: 12px;
+  border: 1px solid currentColor;
+  background: #301f2a;
+  color: #ffce75;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+.reading-clock[data-seconds="2"] { color: #ffab78; }
+.reading-clock[data-seconds="1"] { color: #ff8e93; }
+.reading-clock b { font-size: 1.5rem; }
+.reading-clock__track { width: 100%; background: #553b48; border-radius: 8px; overflow: hidden; }
+.reading-clock__track::before {
+  content: "";
+  display: block;
+  height: 10px;
+  background: currentColor;
+  transform-origin: left;
+  animation: reading-time 3s linear forwards;
+}
+@keyframes reading-time { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .reading-clock__track::before { animation: none; }
+  [data-seconds="2"] .reading-clock__track::before { width: 66.667%; }
+  [data-seconds="1"] .reading-clock__track::before { width: 33.333%; }
+}
+
 .drawing-secret .drawing-time-note {
-  color: #ffd180;
-  font-size: 0.8rem;
-  font-weight: 600;
+  color: #d3e2f6;
+  line-height: 1.5;
+}
+.drawing-secret { width: min(100%, 460px); margin-inline: auto; gap: clamp(10px, 2dvh, 20px); }
+.drawing-secret h3 { font-size: clamp(1.35rem, 6vw, 2rem); overflow-wrap: anywhere; }
+.drawing-secret .drawing-challenge__metrics { flex: none; }
+.drawing-challenge:has(.drawing-prompt) {
+  background: radial-gradient(ellipse at 50% 34%, #123865, transparent 62%), #061a3d;
+}
+.drawing-secret.drawing-prompt {
+  padding: 4px clamp(8px, 3vw, 22px) 18px;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.drawing-prompt > .prompt-header { margin-top: 0; }
+.prompt-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+.prompt-header p { color: var(--cyan); font-size: .83rem; letter-spacing: .045em; }
+.prompt-header .drawing-info-button { position: relative; margin-right: -6px; font-size: 1rem; }
+.prompt-header .drawing-info-button::before {
+  content: ""; position: absolute; inset: 9px; border: 1px solid currentColor; border-radius: 50%;
+}
+.prompt-focus {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+.prompt-art { height: clamp(94px, 20dvh, 180px); max-width: 90%; margin-bottom: 12px; }
+.prompt-focus h3 { font-size: clamp(1.6rem, 7.5vw, 2.25rem); letter-spacing: -.025em; }
+.prompt-focus p { color: var(--muted); font-size: 1rem; line-height: 1.45; text-wrap: balance; }
+.prompt-focus .drawing-secret__word {
+  width: 100%; padding: 26px 8px; margin-top: 12px; border-radius: 18px;
+  font-size: clamp(1.6rem, 8.5vw, 2.5rem); line-height: 1.2;
+}
+.prompt-focus .prompt-swap { border: 0; color: var(--cyan); font-weight: 700; background: transparent; }
+.drawing-prompt > .prompt-footer {
+  display: grid;
+  gap: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  margin-bottom: 0;
+}
+.prompt-footer .drawing-goal { color: var(--muted); font-size: 1rem; }
+.drawing-goal strong { color: var(--text); font-size: 1.08rem; }
+.prompt-footer .drawing-judges { color: var(--quiet); }
+.prompt-footer .primary-action {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 54px; margin-top: 10px; font-size: 1rem; border-radius: 14px;
+}
+@media (max-height: 680px) {
+  .drawing-secret.drawing-prompt { gap: 8px; padding-block: 0 6px; }
+  .prompt-art { height: 94px; margin: 0; }
+  .prompt-focus { gap: 5px; }
+  .prompt-focus .drawing-secret__word { margin-top: 6px; }
+  .drawing-prompt > .prompt-footer { gap: 5px; padding-top: 10px; }
+  .prompt-footer .primary-action { margin-top: 4px; min-height: 48px; }
+}
+.drawing-countdown strong {
+  display: grid; place-items: center; align-self: center;
+  width: min(45vw, 30dvh, 180px); aspect-ratio: 1;
+  background: radial-gradient(circle, #153b68, #081f45);
+  border-radius: 50%; border: 4px solid var(--cyan); color: var(--lime-bright);
+  font-size: min(24vw, 17dvh, 6rem); line-height: 1; font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drawing-countdown strong { animation: drawing-beat .7s ease-out; }
+  @keyframes drawing-beat { from { transform: scale(.85); box-shadow: 0 0 0 0 #53d7ff70; } to { transform: scale(1); box-shadow: 0 0 0 16px transparent; } }
 }
 
-.drawing-secret .drawing-rules {
-  color: #bdd0ea;
-  font-size: 0.75rem;
+.drawing-info {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 16px;
+  overflow: auto;
+  padding: 20px;
+  background: #061a3d;
 }
 
-.drawing-review[data-outcome='success'] h3 {
-  color: #b5ff48;
+.drawing-info > * {
+  flex: 0 0 auto;
 }
 
-.drawing-review[data-outcome='failure'] h3 {
-  color: #ffb1ab;
+.drawing-info > :first-child { margin-top: auto; }
+.drawing-info > :last-child { margin-bottom: auto; }
+.drawing-info--judge { transform: rotate(180deg); }
+
+@media (max-height: 700px) {
+  .drawing-secret { gap: 8px; }
+  .drawing-secret .drawing-secret__word { padding: 10px 8px; }
+  .drawing-info { gap: 12px; padding: 16px; }
 }
 
-@media (max-height: 720px) {
-  .drawing-secret,
-  .drawing-review {
-    gap: 9px;
+@media (max-width: 559px) and (min-height: 511px) {
+  .drawing-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 2px 6px;
+    padding: 0;
+  }
+  .drawing-side__status, .drawing-side__label { display: contents; }
+  .drawing-side__label > span { display: none; }
+  .drawing-side .drawing-challenge__metrics { grid-area: 1 / 1; padding-inline: 8px; }
+  .drawing-side .drawing-info-button { grid-area: 1 / 2; margin: 0; }
+  .drawing-side > button { grid-column: 1 / -1; min-height: 44px; }
+}
+
+@media (min-width: 560px), (max-height: 510px) and (min-width: 440px) {
+  .drawing-challenge { padding: 4px; }
+  .drawing-challenge__table,
+  .drawing-board { gap: 4px; }
+
+  .drawing-side {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 3px 4px;
   }
 
-  .drawing-secret .drawing-secret__word {
-    padding: 10px 8px;
+  .drawing-side__label,
+  .drawing-side__status {
+    flex: 1;
+    min-width: 0;
   }
+
+  .drawing-side__label { max-width: 210px; min-width: 0; }
+  .drawing-side__label .drawing-info-button { margin-block: 0; }
+  .drawing-side > .primary-action,
+  .drawing-side > .secondary-action {
+    flex: 0 0 clamp(104px, 24vw, 200px);
+    min-height: 44px;
+  }
+
+  .drawing-challenge__metrics {
+    gap: 8px;
+    font-size: 1.15rem;
+  }
+  .drawing-challenge__metrics strong { font-size: 1.5rem; }
+}
+
+@media (min-width: 560px) and (max-height: 480px) {
+  .drawing-secret {
+    display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 16px; padding: 4px; align-items: center; align-content: safe center;
+  }
+  .drawing-secret > :is(.eyebrow, h3, h3 + p) { grid-column: 1; }
+  .drawing-secret h3 { font-size: 1.25rem; }
+  .drawing-secret button { min-height: 42px; }
+  .drawing-secret.drawing-prompt { gap: 2px 22px; grid-template-rows: auto auto; }
+  .drawing-prompt .prompt-focus { grid-column: 1; }
+  .drawing-prompt .prompt-footer { grid-area: 1 / 2 / 3; border-top: 0; padding-top: 0; }
+  .prompt-art { height: 76px; }
+  .prompt-focus p, .prompt-footer p { font-size: .85rem; }
+  .prompt-focus .drawing-secret__word { font-size: 1.3rem; padding: 8px; }
+  .prompt-header .drawing-info-button { height: 44px; }
+  .drawing-countdown > strong { grid-area: 1 / 2 / 5; }
+  .drawing-countdown > .secondary-action { grid-area: 5 / 2; }
 }

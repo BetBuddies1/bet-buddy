@@ -39,8 +39,10 @@ export function AppHeader({
       <div className="header-copy">
         {isGamePhase && phase !== 'finished' && teams.length > 0 ? (
           <div className="game-hud" aria-label="Spielstatus">
-            <span>
-              Runde {Math.min(currentRound, roundCount)} von {roundCount}
+            <span className="round-chip">
+              <span className="visually-hidden">Runde {Math.min(currentRound, roundCount)} von {roundCount}</span>
+              <span className="score-label" aria-hidden="true">Runde</span>
+              <span className="score-value" aria-hidden="true">{Math.min(currentRound, roundCount)} / {roundCount}</span>
             </span>
             <span className="score-chip">
               <span className="visually-hidden">Punktestand: {formatScoreSummary(teams)}</span>

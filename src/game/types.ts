@@ -22,6 +22,10 @@ export type CategoryId =
   | 'marken-technik'
   | 'geschichte-kultur'
   | 'spiele-kreativitaet'
+  | 'flaggen'
+  | 'umschreiben'
+  | 'pantomime'
+  | 'zeichnen'
   | 'koerperlich';
 
 export type Question = {
@@ -29,7 +33,13 @@ export type Question = {
   text: string;
   category: CategoryId;
   timeLimit: number;
-  type: 'count' | 'duration' | 'drawing' | 'streak';
+  type: 'count' | 'duration' | 'drawing' | 'streak' | 'flags' | 'pantomime' | 'describe';
+  /** One fixed answer shown before bidding; it and its synonyms do not score. */
+  exampleAnswer?: string;
+  answerRules?: string;
+  scoring?: 'airport';
+  /** Achievable count after excluding the example, when the pool is finite. */
+  maxAnswers?: number;
   isSpecial?: boolean;
   drawingPrompt?: 'category';
   /** Related variants are spread across the deck instead of drawn consecutively. */
@@ -38,7 +48,8 @@ export type Question = {
   preferredInFamily?: boolean;
 };
 
-export type BiddingState =
+// The joker belongs to the current high bid, never to the next bidder.
+export type BiddingState = { withJoker?: boolean } & (
   | {
       status: 'bidding';
       activeTeamId: string;
@@ -53,6 +64,7 @@ export type BiddingState =
       currentBid: number;
       highestBidTeamId: string;
       passedTeamIds: string[];
-    };
+    }
+);
 
 export type ValidationResult = { ok: true } | { ok: false; error: string };

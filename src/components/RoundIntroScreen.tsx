@@ -4,6 +4,7 @@ import { ChallengeIllustration } from './ChallengeIllustration';
 import { DrawingCategory } from './DrawingCategory';
 import { RoundMetaPills } from './RoundMetaPills';
 import { QuestionTablePanel } from './TableMode';
+import { QuestionGuidance } from './QuestionGuidance';
 
 type RoundIntroScreenProps = {
   canSkipCurrentQuestion: boolean;
@@ -14,7 +15,6 @@ type RoundIntroScreenProps = {
   question: Question;
   roundCount: number;
   roundStartingTeam: Team | undefined;
-  roundStartingTeamSkipsLeft: number;
   usesMirroredRoundIntro: boolean;
 };
 
@@ -27,7 +27,6 @@ export function RoundIntroScreen({
   question,
   roundCount,
   roundStartingTeam,
-  roundStartingTeamSkipsLeft,
   usesMirroredRoundIntro,
 }: RoundIntroScreenProps) {
   return (
@@ -49,6 +48,7 @@ export function RoundIntroScreen({
           Runde {currentRound} von {roundCount}
         </p>
         <h2 id="round-title">{question.text}</h2>
+        <QuestionGuidance question={question} />
         <DrawingCategory category={drawingCategory} />
         {question.type === 'drawing' ? (
           <p className="round-meta">Auf dem Smartphone zeichnen. Die App gibt geheime Begriffe vor.</p>
@@ -67,7 +67,7 @@ export function RoundIntroScreen({
           onClick={onSkipCurrentQuestion}
           type="button"
         >
-          {formatQuestionSkipAction(roundStartingTeam, roundStartingTeamSkipsLeft)}
+          {formatQuestionSkipAction(roundStartingTeam)}
         </button>
       </div>
     </section>

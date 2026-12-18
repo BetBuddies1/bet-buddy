@@ -1,26 +1,23 @@
-import {
-  formatBidStatus,
-  formatBiddingTurnLabel,
-  type TeamRoundRole,
-} from '../game/formatters';
+import { getCategoryLabel } from '../game/categories';
+import { formatBidStatus, formatRoundTimeLimit, getBidAmountDisplay, type TeamRoundRole } from '../game/formatters';
 import type { BiddingState, Question, Team } from '../game/types';
 import { BidDisplay } from './BidDisplay';
 import { DrawingCategory } from './DrawingCategory';
-import {
-  BiddingCenterQuestion,
-  TableSideControls,
-} from './TableMode';
+import { QuestionGuidance } from './QuestionGuidance';
+import { TableSideControls } from './TableMode';
+import './bidding.css';
 
 type ActiveBiddingState = Extract<BiddingState, { status: 'bidding' }>;
 
 type BiddingScreenProps = {
+  jokerAvailable?: boolean;
+  onToggleJoker: () => void;
   activeTeamCanEndBidTurn: boolean;
   activeTeamCanPassBid: boolean;
   activeTeamCanRaiseBid: boolean;
-  activeTeamRole: TeamRoundRole | undefined;
   biddingState: ActiveBiddingState;
   drawingCategory?: string;
-  maximumDrawingBid?: number;
+  maximumBid?: number;
   onEndBidTurn: () => void;
   onPassBid: () => void;
   onRaiseBid: () => void;
@@ -32,13 +29,14 @@ type BiddingScreenProps = {
 };
 
 export function BiddingScreen({
+  jokerAvailable,
+  onToggleJoker,
   activeTeamCanEndBidTurn,
   activeTeamCanPassBid,
   activeTeamCanRaiseBid,
-  activeTeamRole,
   biddingState,
   drawingCategory,
-  maximumDrawingBid,
+  maximumBid,
   onEndBidTurn,
   onPassBid,
   onRaiseBid,
@@ -51,93 +49,96 @@ export function BiddingScreen({
   const activeTeam = teamById.get(biddingState.activeTeamId);
   const holdingTeam =
     biddingState.highestBidTeamId !== null ? teamById.get(biddingState.highestBidTeamId) : undefined;
-  const bidLimitMessage = maximumDrawingBid !== undefined && !activeTeamCanRaiseBid
-    ? `Maximal ${maximumDrawingBid} Begriffe verfügbar`
+  const bidLimitMessage = maximumBid !== undefined && !activeTeamCanRaiseBid
+    ? `Maximal ${maximumBid} ${getBidAmountDisplay(maximumBid, question).unit ?? 'Antworten'} verfügbar`
     : undefined;
 
-  if (usesTableMode) {
-    return (
-      <section className="workspace table-mode" aria-label="Tischmodus für zwei Teams">
-        <TableSideControls
-          canEndTurn={activeTeamCanEndBidTurn}
-          canPass={activeTeamCanPassBid}
-          canRaise={activeTeamCanRaiseBid}
-          className="is-opponent"
-          isActive={teams[1]?.id === biddingState.activeTeamId}
-          onEndTurn={onEndBidTurn}
-          onPass={onPassBid}
-          onRaise={onRaiseBid}
-          role={teams[1] ? teamRoundRoles.get(teams[1].id) : undefined}
-          team={teams[1]}
-        />
-        <BiddingCenterQuestion
-          activeTeam={activeTeam}
-          activeTeamRole={activeTeamRole}
-          bidLimitMessage={bidLimitMessage}
-          currentBid={biddingState.currentBid}
-          drawingCategory={drawingCategory}
-          facesOpponent={teams[1]?.id === biddingState.activeTeamId}
-          holdingTeam={holdingTeam}
-          question={question}
-        />
-        <TableSideControls
-          canEndTurn={activeTeamCanEndBidTurn}
-          canPass={activeTeamCanPassBid}
-          canRaise={activeTeamCanRaiseBid}
-          className="is-active"
-          isActive={teams[0]?.id === biddingState.activeTeamId}
-          onEndTurn={onEndBidTurn}
-          onPass={onPassBid}
-          onRaise={onRaiseBid}
-          role={teams[0] ? teamRoundRoles.get(teams[0].id) : undefined}
-          team={teams[0]}
-        />
-      </section>
-    );
+  const highlightRaise = activeTeamCanRaiseBid && !activeTeamCanEndBidTurn;
+  const time = question.type === 'duration' || question.type === 'streak'
+    ? formatRoundTimeLimit(question) : question.timeLimit + (question.type === 'flags' ? ' s Ratezeit' : ' s');
+  const facesOpponent = usesTableMode && biddingState.activeTeamId === teams[1]?.id;
+  const actions = (
+    <div className="table-side-actions">
+      <button type="button" className={`table-side-action-button ${highlightRaise ? 'primary-action' : 'secondary-action'}`}
+        data-action="raise" disabled={!activeTeamCanRaiseBid} onClick={onRaiseBid}>
+        Einsatz +1
+      </button>
+      {activeTeamCanEndBidTurn ? (
+        <button type="button" className="table-side-action-button primary-action"
+          data-action="handoff" onClick={onEndBidTurn}>
+          Weitergeben
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 12h16m-7-7 7 7-7 7" />
+          </svg>
+        </button>
+      ) : (
+        <button type="button" className={`table-side-action-button ${highlightRaise ? 'secondary-action' : 'primary-action'}`}
+          data-action="pass" disabled={!activeTeamCanPassBid} onClick={onPassBid}>
+          Passen
+        </button>
+      )}
+    </div>
+  );
+
+  function side(team: Team, className: string) {
+    return <TableSideControls className={className} team={team} role={teamRoundRoles.get(team.id)}
+      actions={team.id === biddingState.activeTeamId ? actions : null} />;
   }
 
   return (
-    <section className="workspace round-screen" aria-labelledby="bidding-title">
-      <div className="round-controls phase-panel bidding-panel">
-        <p className="eyebrow">Einsatzrunde</p>
-        <h2 id="bidding-title" className="turn-label">
-          {formatBiddingTurnLabel(activeTeam, activeTeamRole)}
-        </h2>
-        <BidDisplay
-          currentBid={biddingState.currentBid}
-          question={question}
-          statusText={holdingTeam ? formatBidStatus(activeTeam, holdingTeam) : undefined}
-        />
-        <p className="round-meta">{question.text}</p>
-        <DrawingCategory category={drawingCategory} />
-        {bidLimitMessage ? <p className="round-meta" role="status">{bidLimitMessage}</p> : null}
-        <div className="action-row">
-          <button
-            className="primary-action"
-            disabled={!activeTeamCanRaiseBid}
-            onClick={onRaiseBid}
-            type="button"
-          >
-            Einsatz +1
-          </button>
-          <button
-            className="secondary-action"
-            disabled={!activeTeamCanEndBidTurn}
-            onClick={onEndBidTurn}
-            type="button"
-          >
-            Weitergeben
-          </button>
-          <button
-            className="secondary-action"
-            disabled={!activeTeamCanPassBid}
-            onClick={onPassBid}
-            type="button"
-          >
-            Passen
-          </button>
+    <section className={`bid-stage ${usesTableMode ? 'table-mode' : 'bidding-panel'}`}
+      aria-label={usesTableMode ? 'Tischmodus für zwei Teams' : 'Einsatzrunde'}>
+      {usesTableMode && side(teams[1], 'is-opponent')}
+      <div className={`table-center-question ${facesOpponent ? 'faces-opponent' : 'faces-home'}`}
+        data-facing-team-id={activeTeam?.id}>
+        <div className="table-question-copy">
+          <div className="bid-question">
+            <div className="bid-topic">
+              <span className="visually-hidden">Einsatzrunde</span>
+              <span>{getCategoryLabel(question.category)}</span>
+              <span className="bid-time">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+                </svg>
+                {time}
+              </span>
+            </div>
+            <h2>{question.text}</h2>
+            <DrawingCategory category={drawingCategory} />
+            <QuestionGuidance question={question} compact />
+          </div>
+          <div className="bid-offer">
+            <BidDisplay currentBid={biddingState.currentBid} question={question}
+              statusText={holdingTeam ? formatBidStatus(holdingTeam) : undefined} />
+            {bidLimitMessage && <p className="bid-limit" role="status">{bidLimitMessage}</p>}
+            {jokerAvailable !== undefined && (
+              <div className="bid-stakes">
+                {activeTeamCanEndBidTurn && jokerAvailable ? (
+                  <button className="bid-joker" type="button" aria-label="Risikojoker" aria-describedby="joker-stakes"
+                    aria-pressed={!!biddingState.withJoker} onClick={onToggleJoker}>
+                    <span>{biddingState.withJoker ? 'Risikojoker gesetzt' : 'Risikojoker einsetzen'}</span>
+                    <small id="joker-stakes">Erfolg +2 · Sonst je +2 für die anderen</small>
+                    <span className="joker-switch" aria-hidden="true" />
+                  </button>
+                ) : biddingState.withJoker ? (
+                  <div className="bid-counter" role="status">
+                    <b>
+                      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M14 1 4 14h7l-1 9 10-13h-7z" />
+                      </svg>
+                      Risikojoker · 2 Punkte
+                    </b>
+                    <span>Überbieten hebt den Joker auf</span>
+                  </div>
+                ) : !jokerAvailable ? <p>Euer Joker ist verbraucht</p> : null}
+              </div>
+            )}
+          </div>
         </div>
       </div>
+      {activeTeam && side(usesTableMode ? teams[0] : activeTeam, 'is-active')}
     </section>
   );
 }

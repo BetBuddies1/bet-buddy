@@ -1,3 +1,4 @@
+import { preferUnseen } from './cardRotation';
 import type { Question } from './types';
 
 // Prompts stay on the device. Each entry names one concrete thing to draw;
@@ -176,6 +177,7 @@ export function createDrawingPromptDeck(
   question: Question,
   drawingCategory?: string,
   random = Math.random,
+  history: readonly string[] = [],
 ): string[] {
   const prompts = [...getDrawingPromptPool(question, drawingCategory)];
 
@@ -184,5 +186,5 @@ export function createDrawingPromptDeck(
     [prompts[index], prompts[swapIndex]] = [prompts[swapIndex], prompts[index]];
   }
 
-  return prompts;
+  return preferUnseen(prompts, prompt => prompt, history);
 }

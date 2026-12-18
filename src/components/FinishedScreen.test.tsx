@@ -95,6 +95,8 @@ describe('finale standings', () => {
       root.render(
         <FinishedScreen
           teams={teams}
+          paused={false}
+          onWinTie={() => {}}
           players={players}
           onEditReplaySettings={() => {}}
           onReplayGame={() => {}}
@@ -114,5 +116,13 @@ describe('finale standings', () => {
     ).toEqual(highlighted);
     expect(container.querySelector('.finale-confetti') !== null).toBe(confetti);
     expect(teams.map((team) => team.score)).toEqual(scores);
+    const tie = container.querySelector<HTMLButtonElement>('.finale-tie');
+    expect(!!tie).toBe(highlighted.length > 1);
+    if (tie) {
+      act(() => tie.click());
+      for (const team of teams) {
+        expect(container.textContent?.includes(team.name)).toBe(highlighted.includes(team.id));
+      }
+    }
   });
 });

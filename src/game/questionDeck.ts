@@ -1,5 +1,6 @@
 import type { CategoryId, Question } from './types';
-import { arrangeQuestionDeck } from './questionOrdering';
+import { arrangeQuestionDeck, isActivity, partyActivityCount, partyMode } from './questionOrdering';
+import { getQuestionExample } from './questionExamples';
 
 type QuestionFilterOptions = {
   includeSpecialQuestions?: boolean;
@@ -11,6 +12,7 @@ type ReplayQuestionFilterOptions = QuestionFilterOptions & {
 };
 
 const specialQuestionIds = new Set<string>([
+  "candidate-essen-trinken-weinsorten",
   "candidate-allgemeinwissen-abba-songtitel",
   "candidate-allgemeinwissen-deutsche-gesetzestexte",
   "candidate-allgemeinwissen-dienstgrade-bundeswehr",
@@ -21,9 +23,7 @@ const specialQuestionIds = new Set<string>([
   "candidate-essen-trinken-griechische-spezialitaeten",
   "candidate-essen-trinken-vegane-ersatzprodukte",
   "candidate-geographie-griechische-inseln",
-  "candidate-sport-freizeit-kraftuebungen-fitnessstudio",
   "q-allgemeinwissen-chemische-elemente",
-  "q-allgemeinwissen-dateiendungen",
   "q-allgemeinwissen-fussballvereine-europa",
   "q-allgemeinwissen-griechisches-alphabet",
   "q-allgemeinwissen-harry-potter-zaubersprueche",
@@ -34,7 +34,6 @@ const specialQuestionIds = new Set<string>([
   "q-allgemeinwissen-programmiersprachen",
   "q-allgemeinwissen-star-wars-charaktere",
   "q-allgemeinwissen-sternbilder",
-  "q-allgemeinwissen-videospiel-franchises",
   "q-essen-trinken-biersorten",
   "q-geographie-autokennzeichen-orte",
   "q-geographie-euro-laender",
@@ -47,9 +46,7 @@ const specialQuestionIds = new Set<string>([
   "q-geschichte-deutsche-dichtende",
   "q-geschichte-epochen",
   "q-geschichte-griechische-philosophen",
-  "q-geschichte-komponierende",
   "q-geschichte-kriege",
-  "q-geschichte-personen-altes-rom",
   "q-geschichte-pharaonen",
   "q-geschichte-schlachten",
   "q-geschichte-shakespeare-stuecke",
@@ -62,7 +59,7 @@ function q(
   text: string,
   timeLimit = 30,
   type: Question['type'] = 'count',
-  options: Pick<Question, 'drawingPrompt' | 'topicFamily' | 'preferredInFamily'> = {},
+  options: Pick<Question, 'drawingPrompt' | 'topicFamily' | 'preferredInFamily' | 'answerRules' | 'scoring' | 'maxAnswers'> = {},
 ): Question {
   return {
     id,
@@ -70,6 +67,7 @@ function q(
     category,
     timeLimit,
     type,
+    ...(type === 'count' && category !== 'koerperlich' ? { exampleAnswer: getQuestionExample(id) } : {}),
     ...options,
     ...(specialQuestionIds.has(id) ? { isSpecial: true } : {}),
   };
@@ -78,21 +76,18 @@ function q(
 const questionBank: Question[] = [
   // Medien & Popkultur
   q("medien-popkultur", "q-allgemeinwissen-bands", "Wie viele Bands kann dein Buddy nennen?"),
-  q("medien-popkultur", "candidate-allgemeinwissen-memes", "Wie viele bekannte Internet-Memes kann dein Buddy nennen?"),
   q("medien-popkultur", "candidate-geschichte-mickey-maus-charaktere", "Wie viele Charaktere aus dem Mickey-Maus-Universum kann dein Buddy nennen?", 30, "count", { topicFamily: "comic-disney-figuren" }),
   q("medien-popkultur", "q-allgemeinwissen-comicfiguren", "Wie viele Comicfiguren kann dein Buddy nennen?", 30, "count", { topicFamily: "comic-disney-figuren" }),
   q("medien-popkultur", "q-allgemeinwissen-disney-figuren", "Wie viele Disney-Figuren kann dein Buddy nennen?", 30, "count", { topicFamily: "comic-disney-figuren" }),
   q("medien-popkultur", "candidate-geschichte-disneyprinzessinnen", "Wie viele Disney-Prinzessinnen kann dein Buddy nennen?", 30, "count", { topicFamily: "comic-disney-figuren" }),
   q("medien-popkultur", "candidate-allgemeinwissen-fernsehsender", "Wie viele Fernsehsender kann dein Buddy nennen?"),
   q("medien-popkultur", "q-allgemeinwissen-fernsehserien", "Wie viele Fernsehserien kann dein Buddy nennen?"),
-  q("medien-popkultur", "q-allgemeinwissen-filme-zahl", "Wie viele Filme mit einer Zahl im Titel kann dein Buddy nennen?", 30, "count", { topicFamily: "filmtitel" }),
   q("medien-popkultur", "candidate-allgemeinwissen-filmtitel", "Wie viele Filmtitel kann dein Buddy nennen?", 30, "count", { topicFamily: "filmtitel" }),
   q("medien-popkultur", "q-allgemeinwissen-harry-potter-charaktere", "Wie viele Harry-Potter-Charaktere kann dein Buddy nennen?"),
   q("medien-popkultur", "q-allgemeinwissen-harry-potter-zaubersprueche", "Wie viele Harry-Potter-Zaubersprüche kann dein Buddy nennen?"),
   q("medien-popkultur", "candidate-allgemeinwissen-musicals", "Wie viele Musicals kann dein Buddy nennen?"),
   q("medien-popkultur", "q-allgemeinwissen-musikgenres", "Wie viele Musikgenres kann dein Buddy nennen?"),
   q("medien-popkultur", "q-allgemeinwissen-musikinstrumente", "Wie viele Musikinstrumente kann dein Buddy nennen?"),
-  q("medien-popkultur", "candidate-allgemeinwissen-podcasts", "Wie viele Podcasts kann dein Buddy nennen?"),
   q("medien-popkultur", "q-allgemeinwissen-pokemon", "Wie viele Pokémon kann dein Buddy nennen?"),
   q("medien-popkultur", "candidate-allgemeinwissen-radiosender", "Wie viele Radiosender kann dein Buddy nennen?"),
   q("medien-popkultur", "q-allgemeinwissen-schauspieler", "Wie viele Schauspielerinnen oder Schauspieler kann dein Buddy nennen?"),
@@ -103,14 +98,11 @@ const questionBank: Question[] = [
   q("medien-popkultur", "q-allgemeinwissen-star-wars-charaktere", "Wie viele Star-Wars-Charaktere kann dein Buddy nennen?"),
   q("medien-popkultur", "q-allgemeinwissen-streamingdienste", "Wie viele Streamingdienste kann dein Buddy nennen?"),
   q("medien-popkultur", "q-allgemeinwissen-superhelden", "Wie viele Superhelden kann dein Buddy nennen?", 30, "count", { topicFamily: "comic-disney-figuren" }),
-  q("medien-popkultur", "review-allgemeinwissen-superkraefte", "Wie viele Superkräfte kann dein Buddy nennen?"),
-  q("medien-popkultur", "q-allgemeinwissen-videospiel-franchises", "Wie viele Videospielreihen kann dein Buddy nennen (jede Reihe zählt einmal)?", 30, "count", { topicFamily: "videospiele" }),
   q("medien-popkultur", "q-allgemeinwissen-videospielkonsolen", "Wie viele Videospielkonsolen kann dein Buddy nennen?"),
 
   // Wörter & Namen
-  q("woerter-namen", "q-allgemeinwissen-griechisches-alphabet", "Wie viele Buchstaben des griechischen Alphabets kann dein Buddy nennen?"),
-  q("woerter-namen", "q-kreativ-alphabet-rueckwaerts", "Wie viele Buchstaben kann dein Buddy rückwärts im Alphabet nennen?"),
-  q("woerter-namen", "q-allgemeinwissen-dateiendungen", "Wie viele Dateiendungen kann dein Buddy nennen?"),
+  q("woerter-namen", "q-allgemeinwissen-griechisches-alphabet", "Wie viele Buchstaben des griechischen Alphabets kann dein Buddy nennen?", 30, "count", { maxAnswers: 23 }),
+  q("woerter-namen", "q-kreativ-alphabet-rueckwaerts", "Wie viele Buchstaben kann dein Buddy rückwärts im Alphabet nennen?", 30, "count", { maxAnswers: 25, answerRules: "Z ist das ausgeschlossene Beispiel. Beginne bei Y und nenne die Buchstaben lückenlos rückwärts bis A. Umlaute und ß zählen nicht." }),
   q("woerter-namen", "candidate-allgemeinwissen-emoji-zeichen", "Wie viele Emoji-Zeichen kann dein Buddy nennen oder beschreiben?"),
   q("woerter-namen", "candidate-allgemeinwissen-gefuehle", "Wie viele Gefühle kann dein Buddy nennen?"),
   q("woerter-namen", "candidate-allgemeinwissen-maennliche-vornamen", "Wie viele männliche Vornamen kann dein Buddy nennen?", 30, "count", { topicFamily: "vornamen" }),
@@ -165,22 +157,19 @@ const questionBank: Question[] = [
   q("essen-trinken", "candidate-essen-trinken-alkoholfreie-partygetraenke", "Wie viele alkoholfreie Partygetränke kann dein Buddy nennen?"),
   q("essen-trinken", "candidate-essen-trinken-alkoholische-getraenke", "Wie viele alkoholische Getränke kann dein Buddy nennen?"),
   q("essen-trinken", "candidate-essen-trinken-backwaren", "Wie viele Backwaren kann dein Buddy nennen?", 30, "count", { topicFamily: "gebaeck-desserts-snacks" }),
-  q("essen-trinken", "candidate-essen-trinken-stullen-belag", "Wie viele Beläge für eine Stulle oder ein Brötchen kann dein Buddy nennen?", 30, "count", { topicFamily: "belege" }),
   q("essen-trinken", "q-essen-trinken-biermarken", "Wie viele Biermarken kann dein Buddy nennen?", 30, "count", { topicFamily: "marken-unternehmen" }),
   q("essen-trinken", "q-essen-trinken-biersorten", "Wie viele Biersorten kann dein Buddy nennen?"),
   q("essen-trinken", "q-essen-trinken-brotsorten", "Wie viele Brotsorten kann dein Buddy nennen?", 30, "count", { topicFamily: "gebaeck-desserts-snacks" }),
   q("essen-trinken", "q-essen-trinken-cocktails-longdrinks", "Wie viele Cocktails oder Longdrinks kann dein Buddy nennen?"),
   q("essen-trinken", "candidate-essen-trinken-desserts", "Wie viele Desserts kann dein Buddy nennen?", 30, "count", { topicFamily: "gebaeck-desserts-snacks" }),
   q("essen-trinken", "candidate-essen-trinken-grillgut", "Wie viele Dinge, die man grillen kann, kann dein Buddy nennen?"),
-  q("essen-trinken", "candidate-essen-trinken-kuehlschrank-inhalte", "Wie viele Dinge, die typischerweise in einem Kühlschrank liegen, kann dein Buddy nennen?"),
   q("essen-trinken", "candidate-essen-trinken-eissorten", "Wie viele Eissorten kann dein Buddy nennen?", 30, "count", { topicFamily: "gebaeck-desserts-snacks" }),
   q("essen-trinken", "q-essen-trinken-fast-food-ketten", "Wie viele Fast-Food-Ketten kann dein Buddy nennen?", 30, "count", { topicFamily: "marken-unternehmen" }),
   q("essen-trinken", "q-essen-trinken-gemuesesorten", "Wie viele Gemüsesorten kann dein Buddy nennen?"),
   q("essen-trinken", "candidate-essen-trinken-getreidesorten", "Wie viele Getreidesorten kann dein Buddy nennen?"),
-  q("essen-trinken", "q-essen-trinken-gewuerze", "Wie viele Gewürze außer Küchenkräutern kann dein Buddy nennen?", 30, "count", { topicFamily: "gewuerze-kraeuter" }),
+  q("essen-trinken", "q-essen-trinken-gewuerze", "Wie viele Gewürze kann dein Buddy nennen?", 30, "count", { topicFamily: "gewuerze-kraeuter", answerRules: "Gewürze zählen; Küchenkräuter gehören zur eigenen Kräuterfrage." }),
   q("essen-trinken", "candidate-essen-trinken-griechische-spezialitaeten", "Wie viele griechische Spezialitäten kann dein Buddy nennen?"),
-  q("essen-trinken", "candidate-essen-trinken-hauptgerichte", "Wie viele Hauptgerichte kann dein Buddy nennen?", 30, "count", { topicFamily: "gerichte-pasta" }),
-  q("essen-trinken", "q-essen-trinken-kaffeespezialitaeten", "Wie viele Kaffeespezialitäten kann dein Buddy nennen?"),
+  q("essen-trinken", "q-essen-trinken-kaffeespezialitaeten", "Wie viele verschiedene Kaffeegetränke kann dein Buddy nennen?", 30, "count", { answerRules: "Die Art des Kaffeegetränks zählt. Marken und Bechergrößen zählen nicht zusätzlich." }),
   q("essen-trinken", "q-essen-trinken-kaesesorten", "Wie viele Käsesorten kann dein Buddy nennen?"),
   q("essen-trinken", "q-essen-trinken-kraeuter", "Wie viele Kräuter kann dein Buddy nennen?", 30, "count", { topicFamily: "gewuerze-kraeuter" }),
   q("essen-trinken", "candidate-essen-trinken-kuchensorten", "Wie viele Kuchensorten kann dein Buddy nennen?", 30, "count", { topicFamily: "gebaeck-desserts-snacks" }),
@@ -205,7 +194,7 @@ const questionBank: Question[] = [
   q("essen-trinken", "candidate-essen-trinken-grillutensilien", "Wie viele Utensilien zum Grillen kann dein Buddy nennen?", 30, "count", { topicFamily: "kuechen-grillutensilien" }),
   q("essen-trinken", "candidate-essen-trinken-vegane-ersatzprodukte", "Wie viele vegane Ersatzprodukte kann dein Buddy nennen?"),
   q("essen-trinken", "candidate-essen-trinken-vorspeisen", "Wie viele Vorspeisen kann dein Buddy nennen?"),
-  q("essen-trinken", "candidate-essen-trinken-weinsorten", "Wie viele Weinsorten kann dein Buddy nennen?"),
+  q("essen-trinken", "candidate-essen-trinken-weinsorten", "Wie viele Rebsorten, aus denen Wein gemacht wird, kann dein Buddy nennen?", 30, "count", { answerRules: "Rebsorten zählen. Weingüter, Marken, Anbaugebiete und bloße Angaben wie Rotwein zählen nicht." }),
   q("essen-trinken", "candidate-essen-trinken-pizza-zutaten", "Wie viele Zutaten für eine Pizza kann dein Buddy nennen?", 30, "count", { topicFamily: "belege" }),
   q("essen-trinken", "candidate-essen-trinken-crepes-zutaten", "Wie viele Zutaten oder Beläge für Crêpes kann dein Buddy nennen?", 30, "count", { topicFamily: "belege" }),
 
@@ -213,11 +202,11 @@ const questionBank: Question[] = [
   q("welt-orte", "q-geographie-bauwerke-wahrzeichen", "Wie viele bekannte Bauwerke oder Wahrzeichen kann dein Buddy nennen?", 30, "count", { topicFamily: "bauwerke" }),
   q("welt-orte", "q-geographie-berge-gebirge", "Wie viele Berge oder Gebirge kann dein Buddy nennen?"),
   q("welt-orte", "q-geographie-autokennzeichen-orte", "Wie viele deutsche Autokennzeichen-Kürzel kann dein Buddy nennen?"),
-  q("welt-orte", "q-geographie-bundeslaender", "Wie viele deutsche Bundesländer kann dein Buddy nennen?"),
-  q("welt-orte", "q-geographie-stadtstaaten", "Wie viele deutsche Stadtstaaten kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte" }),
+  q("welt-orte", "q-geographie-bundeslaender", "Wie viele deutsche Bundesländer kann dein Buddy nennen?", 30, "count", { maxAnswers: 15 }),
+  q("welt-orte", "q-geographie-stadtstaaten", "Wie viele deutsche Stadtstaaten kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte", maxAnswers: 2 }),
   q("welt-orte", "q-geographie-hauptstaedte-europa", "Wie viele europäische Hauptstädte kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte" }),
   q("welt-orte", "q-geschichte-feiertage-deutschland", "Wie viele Feiertage in Deutschland kann dein Buddy nennen?"),
-  q("welt-orte", "q-geographie-flughaefen", "Wie viele Flughäfen kann dein Buddy nennen?"),
+  q("welt-orte", "q-geographie-flughaefen", "Wie viele Punkte schafft dein Buddy beim Nennen von Flughäfen weltweit?", 30, "count", { scoring: "airport", answerRules: "Kürzel UND Stadt zusammen: 1 Punkt. Vollständiger Flughafenname: 2 Punkte. Je Flughafen höchstens 2 Punkte; späteres Vervollständigen gibt nur den fehlenden Punkt. Der Beispielflughafen zählt in keiner Namensform." }),
   q("welt-orte", "q-geographie-fluesse-deutschland", "Wie viele Flüsse in Deutschland kann dein Buddy nennen?", 30, "count", { topicFamily: "fluesse" }),
   q("welt-orte", "q-geographie-fluesse", "Wie viele Flüsse kann dein Buddy nennen?", 30, "count", { topicFamily: "fluesse" }),
   q("welt-orte", "candidate-geographie-fortbewegung-land", "Wie viele Fortbewegungsmittel an Land kann dein Buddy nennen?"),
@@ -232,7 +221,7 @@ const questionBank: Question[] = [
   q("welt-orte", "q-geographie-laender-asien", "Wie viele Länder in Asien kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "q-geographie-laender-europa", "Wie viele Länder in Europa kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "q-geographie-laender-suedamerika", "Wie viele Länder in Südamerika kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
-  q("welt-orte", "q-geographie-flagge-rot", "Wie viele Länder kann dein Buddy nennen, deren Nationalflagge sichtbar Rot enthält?", 30, "count", { topicFamily: "laender" }),
+  q("flaggen", "q-geographie-flagge-rot", "Wie viele europäische Nationalflaggen erkennt dein Buddy in 30 Sekunden?", 30, "flags"),
   q("welt-orte", "q-geographie-laender", "Wie viele Länder kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "q-geographie-laender-a", "Wie viele Länder mit dem Anfangsbuchstaben A kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "review-geographie-laender-b", "Wie viele Länder mit dem Anfangsbuchstaben B kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
@@ -242,7 +231,7 @@ const questionBank: Question[] = [
   q("welt-orte", "review-geographie-laender-n", "Wie viele Länder mit dem Anfangsbuchstaben N kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "review-geographie-laender-s", "Wie viele Länder mit dem Anfangsbuchstaben S kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
   q("welt-orte", "q-geographie-euro-laender", "Wie viele Länder mit dem Euro als Währung kann dein Buddy nennen?", 30, "count", { topicFamily: "laender" }),
-  q("welt-orte", "q-geographie-landeshauptstaedte-bundeslaender", "Wie viele Landeshauptstädte deutscher Bundesländer kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte" }),
+  q("welt-orte", "q-geographie-landeshauptstaedte-bundeslaender", "Wie viele Landeshauptstädte deutscher Bundesländer kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte", maxAnswers: 15 }),
   q("welt-orte", "q-geographie-meere-ozeane", "Wie viele Meere oder Ozeane kann dein Buddy nennen?"),
   q("welt-orte", "q-geographie-seen", "Wie viele Seen kann dein Buddy nennen?"),
   q("welt-orte", "q-geographie-staedte-usa", "Wie viele Städte in den USA kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte" }),
@@ -254,7 +243,7 @@ const questionBank: Question[] = [
   q("welt-orte", "review-geographie-staedte-l", "Wie viele Städte mit dem Anfangsbuchstaben L kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte" }),
   q("welt-orte", "candidate-geographie-staedte-m", "Wie viele Städte mit dem Anfangsbuchstaben M kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte" }),
   q("welt-orte", "review-geographie-staedte-s", "Wie viele Städte mit dem Anfangsbuchstaben S kann dein Buddy nennen?", 30, "count", { topicFamily: "staedte" }),
-  q("welt-orte", "q-geographie-us-bundesstaaten", "Wie viele US-Bundesstaaten kann dein Buddy nennen?"),
+  q("welt-orte", "q-geographie-us-bundesstaaten", "Wie viele US-Bundesstaaten kann dein Buddy nennen?", 30, "count", { maxAnswers: 49 }),
   q("welt-orte", "q-geographie-vulkane", "Wie viele Vulkane kann dein Buddy nennen?"),
   q("welt-orte", "q-allgemeinwissen-waehrungen", "Wie viele Währungen kann dein Buddy nennen?"),
   q("welt-orte", "candidate-geographie-stadt-wahrzeichen", "Wie viele Wahrzeichen kann dein Buddy nennen und die passende Stadt dazu sagen?", 30, "count", { topicFamily: "bauwerke" }),
@@ -277,12 +266,10 @@ const questionBank: Question[] = [
   q("natur-wissen", "candidate-allgemeinwissen-organe", "Wie viele Organe des menschlichen Körpers kann dein Buddy nennen?"),
   q("natur-wissen", "q-allgemeinwissen-planeten-zwergplaneten", "Wie viele Planeten oder Zwergplaneten kann dein Buddy nennen?"),
   q("natur-wissen", "q-allgemeinwissen-sternbilder", "Wie viele Sternbilder kann dein Buddy nennen?"),
-  q("natur-wissen", "q-allgemeinwissen-sternzeichen", "Wie viele Sternzeichen kann dein Buddy nennen?"),
-  q("natur-wissen", "q-kreativ-tiergeraeusche", "Wie viele Tiergeräusche kann dein Buddy vormachen?"),
+  q("natur-wissen", "q-allgemeinwissen-sternzeichen", "Wie viele Sternzeichen kann dein Buddy nennen?", 30, "count", { maxAnswers: 11, answerRules: "Die zwölf westlichen Tierkreiszeichen zählen. Das gezeigte Beispiel ist ausgeschlossen." }),
   q("natur-wissen", "candidate-allgemeinwissen-vogelarten", "Wie viele Vogelarten kann dein Buddy nennen?"),
 
   // Sport & Freizeit
-  q("sport-freizeit", "candidate-sport-freizeit-urlaub-aktivitaeten", "Wie viele Aktivitäten, die man im Urlaub machen kann, kann dein Buddy nennen?", 30, "count", { topicFamily: "freizeitaktivitaeten" }),
   q("sport-freizeit", "candidate-allgemeinwissen-ballsportarten", "Wie viele Ballsportarten kann dein Buddy nennen?", 30, "count", { topicFamily: "sportarten" }),
   q("sport-freizeit", "candidate-allgemeinwissen-bekannte-fussballspieler", "Wie viele bekannte Fußballspielerinnen oder Fußballspieler kann dein Buddy nennen?", 30, "count", { topicFamily: "sportler" }),
   q("sport-freizeit", "candidate-allgemeinwissen-bekannte-sportler", "Wie viele bekannte Sportlerinnen oder Sportler kann dein Buddy nennen?", 30, "count", { topicFamily: "sportler" }),
@@ -293,7 +280,6 @@ const questionBank: Question[] = [
   q("sport-freizeit", "q-allgemeinwissen-fussballvereine-deutschland", "Wie viele Fußballvereine aus Deutschland kann dein Buddy nennen?", 30, "count", { topicFamily: "fussballvereine" }),
   q("sport-freizeit", "q-allgemeinwissen-fussballvereine-europa", "Wie viele Fußballvereine aus Europa außerhalb Deutschlands kann dein Buddy nennen?", 30, "count", { topicFamily: "fussballvereine" }),
   q("sport-freizeit", "candidate-allgemeinwissen-junggesellenabschied-ideen", "Wie viele Ideen für einen Junggesellenabschied kann dein Buddy nennen?", 30, "count", { topicFamily: "freizeitaktivitaeten" }),
-  q("sport-freizeit", "candidate-sport-freizeit-kraftuebungen-fitnessstudio", "Wie viele Kraftübungen im Fitnessstudio kann dein Buddy nennen?"),
   q("sport-freizeit", "candidate-sport-freizeit-mannschaftssportarten", "Wie viele Mannschaftssportarten kann dein Buddy nennen?", 30, "count", { topicFamily: "sportarten" }),
   q("sport-freizeit", "q-allgemeinwissen-olympische-sportarten", "Wie viele olympische Sportarten kann dein Buddy nennen?", 30, "count", { topicFamily: "sportarten" }),
   q("sport-freizeit", "candidate-sport-freizeit-outdoor-aktivitaeten", "Wie viele Outdoor-Freizeitaktivitäten kann dein Buddy nennen?", 30, "count", { topicFamily: "freizeitaktivitaeten" }),
@@ -323,7 +309,6 @@ const questionBank: Question[] = [
   q("beruf-gesellschaft", "candidate-allgemeinwissen-handwerksberufe", "Wie viele Handwerksberufe kann dein Buddy nennen?", 30, "count", { topicFamily: "berufe" }),
   q("beruf-gesellschaft", "q-allgemeinwissen-schulfaecher", "Wie viele Schulfächer kann dein Buddy nennen?"),
   q("beruf-gesellschaft", "candidate-allgemeinwissen-studiengaenge", "Wie viele Studiengänge kann dein Buddy nennen?"),
-  q("beruf-gesellschaft", "candidate-allgemeinwissen-krimi-rollen", "Wie viele typische Rollen aus einem Krimi kann dein Buddy nennen?"),
 
   // Zuhause & Alltag
   q("zuhause-alltag", "candidate-allgemeinwissen-immobilienarten", "Wie viele Arten von Immobilien kann dein Buddy nennen?"),
@@ -333,13 +318,9 @@ const questionBank: Question[] = [
   q("zuhause-alltag", "q-kreativ-blaue-dinge", "Wie viele blaue Dinge kann dein Buddy nennen?"),
   q("zuhause-alltag", "candidate-allgemeinwissen-bodenbelaege", "Wie viele Bodenbeläge kann dein Buddy nennen?"),
   q("zuhause-alltag", "candidate-allgemeinwissen-buchgenres", "Wie viele Buchgenres kann dein Buddy nennen?"),
-  q("zuhause-alltag", "candidate-allgemeinwissen-buerobedarf", "Wie viele Dinge aus dem Bürobedarf kann dein Buddy nennen?", 30, "count", { topicFamily: "buerobedarf" }),
   q("zuhause-alltag", "candidate-allgemeinwissen-hundezubehoer", "Wie viele Dinge aus dem Hundezubehör kann dein Buddy nennen?"),
-  q("zuhause-alltag", "review-allgemeinwissen-dinge-im-auto", "Wie viele Dinge, die man in einem Auto finden kann, kann dein Buddy nennen?"),
-  q("zuhause-alltag", "review-allgemeinwissen-dinge-im-rucksack", "Wie viele Dinge, die man in einem Rucksack haben kann, kann dein Buddy nennen?"),
   q("zuhause-alltag", "candidate-allgemeinwissen-strandgepaeck", "Wie viele Dinge, die man mit zum Strand nimmt, kann dein Buddy nennen?"),
   q("zuhause-alltag", "q-kreativ-strom-dinge", "Wie viele Dinge, die Strom brauchen, kann dein Buddy nennen?"),
-  q("zuhause-alltag", "review-allgemeinwissen-dinge-im-wohnzimmer", "Wie viele Dinge, die typischerweise in einem Wohnzimmer stehen, kann dein Buddy nennen?", 30, "count", { topicFamily: "moebel" }),
   q("zuhause-alltag", "candidate-allgemeinwissen-duefte", "Wie viele Düfte kann dein Buddy nennen?"),
   q("zuhause-alltag", "candidate-allgemeinwissen-farben", "Wie viele Farben kann dein Buddy nennen?"),
   q("zuhause-alltag", "candidate-allgemeinwissen-gartenwerkzeuge", "Wie viele Gartenwerkzeuge kann dein Buddy nennen?", 30, "count", { topicFamily: "werkzeuge" }),
@@ -347,14 +328,9 @@ const questionBank: Question[] = [
   q("zuhause-alltag", "candidate-allgemeinwissen-kleidungsstuecke", "Wie viele Kleidungsstücke kann dein Buddy nennen?", 30, "count", { topicFamily: "kleidung" }),
   q("zuhause-alltag", "candidate-allgemeinwissen-koerperpflegeprodukte", "Wie viele Körperpflegeprodukte kann dein Buddy nennen?"),
   q("zuhause-alltag", "candidate-allgemeinwissen-kostueme", "Wie viele Kostüme kann dein Buddy nennen?"),
-  q("zuhause-alltag", "candidate-allgemeinwissen-luxusartikel", "Wie viele Luxusartikel kann dein Buddy nennen?"),
-  q("zuhause-alltag", "candidate-allgemeinwissen-schlafzimmermoebel", "Wie viele Möbelstücke im Schlafzimmer kann dein Buddy nennen?", 30, "count", { topicFamily: "moebel" }),
   q("zuhause-alltag", "candidate-allgemeinwissen-moebelstuecke", "Wie viele Möbelstücke kann dein Buddy nennen?", 30, "count", { topicFamily: "moebel" }),
-  q("zuhause-alltag", "candidate-allgemeinwissen-raeume-im-haus", "Wie viele Räume in einem Haus kann dein Buddy nennen?"),
-  q("zuhause-alltag", "q-kreativ-runde-dinge", "Wie viele runde Dinge kann dein Buddy nennen?"),
   q("zuhause-alltag", "candidate-allgemeinwissen-schminkutensilien", "Wie viele Schminkutensilien kann dein Buddy nennen?"),
-  q("zuhause-alltag", "candidate-allgemeinwissen-schmuckstuecke", "Wie viele Schmuckstücke kann dein Buddy nennen?"),
-  q("zuhause-alltag", "candidate-allgemeinwissen-werkzeuge", "Wie viele Werkzeuge kann dein Buddy nennen?", 30, "count", { topicFamily: "werkzeuge" }),
+  q("zuhause-alltag", "candidate-allgemeinwissen-werkzeuge", "Wie viele Werkzeuge zum Bauen oder Reparieren kann dein Buddy nennen?", 30, "count", { topicFamily: "werkzeuge", answerRules: "Handwerkliche Werkzeuge zählen. Software-Werkzeuge und reine Küchenutensilien zählen nicht." }),
 
   // Marken & Technik
   q("marken-technik", "q-allgemeinwissen-automarken", "Wie viele Automarken kann dein Buddy nennen?", 30, "count", { topicFamily: "marken-unternehmen" }),
@@ -376,11 +352,10 @@ const questionBank: Question[] = [
 
   // Geschichte & Kultur
   q("geschichte-kultur", "q-geschichte-antike-kulturen", "Wie viele antike Kulturen kann dein Buddy nennen?"),
-  q("geschichte-kultur", "q-geschichte-personen-altes-rom", "Wie viele bekannte Personen aus dem Alten Rom kann dein Buddy nennen?"),
   q("geschichte-kultur", "q-geschichte-autoren", "Wie viele Autorinnen oder Autoren kann dein Buddy nennen?", 30, "count", { topicFamily: "literaturpersonen" }),
   q("geschichte-kultur", "q-geschichte-burgen-schloesser", "Wie viele bekannte Burgen oder Schlösser kann dein Buddy nennen?", 30, "count", { topicFamily: "bauwerke" }),
-  q("geschichte-kultur", "q-allgemeinwissen-erfindungen", "Wie viele Erfindungen kann dein Buddy nennen?"),
-  q("geschichte-kultur", "q-geschichte-schlachten", "Wie viele bekannte Schlachten kann dein Buddy nennen?"),
+  q("geschichte-kultur", "q-allgemeinwissen-erfindungen", "Wie viele technische Erfindungen kann dein Buddy nennen?", 30, "count", { answerRules: "Erfundene Geräte und Verfahren zählen, etwa auch medizinische Geräte. Naturphänomene allein zählen nicht: Strom ist keine Erfindung. Ultraschall akzeptieren wir als Kurzform für ein Ultraschallgerät oder -verfahren. Marken und Modelle derselben Erfindung zählen nicht zusätzlich." }),
+  q("geschichte-kultur", "q-geschichte-schlachten", "Wie viele historische Schlachten kann dein Buddy nennen?", 30, "count", { topicFamily: "historische-konflikte", answerRules: "Einzelne benannte Schlachten zählen. Ganze Kriege gehören zur eigenen Kriegsfrage." }),
   q("geschichte-kultur", "q-geschichte-buecher", "Wie viele berühmte Bücher kann dein Buddy nennen?"),
   q("geschichte-kultur", "q-geschichte-entdeckende", "Wie viele berühmte Entdeckerinnen oder Entdecker kann dein Buddy nennen?"),
   q("geschichte-kultur", "q-geschichte-malende", "Wie viele berühmte Malerinnen oder Maler kann dein Buddy nennen?"),
@@ -394,8 +369,7 @@ const questionBank: Question[] = [
   q("geschichte-kultur", "q-geschichte-epochen", "Wie viele historische Epochen kann dein Buddy nennen?"),
   q("geschichte-kultur", "q-geschichte-historische-herrschende", "Wie viele historische Herrscherinnen oder Herrscher kann dein Buddy nennen?", 30, "count", { topicFamily: "historische-herrschende" }),
   q("geschichte-kultur", "candidate-allgemeinwissen-hochzeitsjubilaeen", "Wie viele Hochzeitsjubiläen kann dein Buddy nennen?"),
-  q("geschichte-kultur", "q-geschichte-komponierende", "Wie viele Komponistinnen oder Komponisten kann dein Buddy nennen?"),
-  q("geschichte-kultur", "q-geschichte-kriege", "Wie viele Kriege kann dein Buddy nennen?"),
+  q("geschichte-kultur", "q-geschichte-kriege", "Wie viele historische Kriege kann dein Buddy nennen?", 30, "count", { topicFamily: "historische-konflikte", answerRules: "Benannte Kriege als ganze Konflikte zählen. Einzelne Schlachten zählen nicht zusätzlich." }),
   q("geschichte-kultur", "q-geschichte-grimm-maerchen", "Wie viele Märchen der Brüder Grimm kann dein Buddy nennen?"),
   q("geschichte-kultur", "q-allgemeinwissen-nobelpreistraeger", "Wie viele Nobelpreisträgerinnen oder Nobelpreisträger kann dein Buddy nennen?", 30, "count", { topicFamily: "wissenschaftspersonen" }),
   q("geschichte-kultur", "q-geschichte-pharaonen", "Wie viele Pharaoninnen oder Pharaonen kann dein Buddy nennen?", 30, "count", { topicFamily: "historische-herrschende" }),
@@ -404,20 +378,20 @@ const questionBank: Question[] = [
   q("geschichte-kultur", "q-geschichte-us-praesidenten", "Wie viele US-Präsidenten kann dein Buddy nennen?", 30, "count", { topicFamily: "politikpersonen" }),
 
   // Spiele & Kreativität
-  q("spiele-kreativitaet", "q-kreativ-zeichnen-kategorie", "Wie viele Begriffe aus der gezogenen Zeichen-Kategorie kann dein Buddy in 1 Minute so zeichnen, dass sein Team sie errät?", 60, "drawing", { drawingPrompt: "category" }),
+  q("umschreiben", "q-kreativ-umschreiben", "Wie viele Begriffe kann dein Buddy in 60 Sekunden erklären, ohne die drei verbotenen Wörter zu sagen?", 60, "describe", { answerRules: "Nur Worte. Der Begriff, seine Bestandteile und die drei Sperrwörter sind tabu." }),
+  q("pantomime", "q-kreativ-pantomime", "Wie viele Alltagsszenen kann dein Buddy in 60 Sekunden so vorspielen, dass sein Team sie errät?", 60, "pantomime", { answerRules: "Nur Mimik und Gesten. Es reicht, die Handlung sinngemäß zu erraten." }),
   q("spiele-kreativitaet", "q-allgemeinwissen-brettspiele", "Wie viele Brettspiele kann dein Buddy nennen?", 30, "count", { topicFamily: "tischspiele" }),
   q("spiele-kreativitaet", "candidate-spiele-kreativitaet-bastelmaterial", "Wie viele Dinge, die man zum Basteln braucht, kann dein Buddy nennen?"),
-  q("spiele-kreativitaet", "candidate-spiele-kreativitaet-handyspiele", "Wie viele Handyspiele kann dein Buddy nennen?", 30, "count", { topicFamily: "videospiele" }),
   q("spiele-kreativitaet", "q-allgemeinwissen-kartenspiele", "Wie viele Kartenspiele kann dein Buddy nennen?", 30, "count", { topicFamily: "tischspiele" }),
   q("spiele-kreativitaet", "candidate-spiele-kreativitaet-kinderspiele", "Wie viele Bewegungsspiele für Kinder kann dein Buddy nennen?", 30, "count", { topicFamily: "gruppen-bewegungsspiele" }),
-  q("spiele-kreativitaet", "q-kreativ-logos-zeichnen", "Wie viele Markenlogos kann dein Buddy so zeichnen, dass sein Team sie errät?", 60, "drawing"),
   q("spiele-kreativitaet", "candidate-spiele-kreativitaet-partyspiele", "Wie viele Partyspiele kann dein Buddy nennen?", 30, "count", { topicFamily: "gruppen-bewegungsspiele" }),
   q("spiele-kreativitaet", "candidate-spiele-kreativitaet-sportunterricht", "Wie viele Spiele aus dem Sportunterricht kann dein Buddy nennen?", 30, "count", { topicFamily: "gruppen-bewegungsspiele" }),
-  q("spiele-kreativitaet", "candidate-spiele-kreativitaet-draussen-spielen", "Wie viele Spiele, die man draußen spielen kann, kann dein Buddy nennen?", 30, "count", { topicFamily: "gruppen-bewegungsspiele" }),
-  q("spiele-kreativitaet", "candidate-spiele-kreativitaet-ohne-material", "Wie viele Spiele, die man ohne Material spielen kann, kann dein Buddy nennen?", 30, "count", { topicFamily: "gruppen-bewegungsspiele" }),
   q("spiele-kreativitaet", "candidate-spiele-kreativitaet-spielzeuge", "Wie viele Spielzeuge kann dein Buddy nennen?"),
-  q("spiele-kreativitaet", "candidate-spiele-kreativitaet-videospiele", "Wie viele einzelne Videospieltitel kann dein Buddy nennen?", 30, "count", { topicFamily: "videospiele" }),
+  q("spiele-kreativitaet", "candidate-spiele-kreativitaet-videospiele", "Wie viele verschiedene Videospiele kann dein Buddy nennen?", 30, "count", { topicFamily: "videospiele", answerRules: "Einzelne Titel zählen, auch Handyspiele und Fortsetzungen. Portierungen und Versionen desselben Spiels zählen gemeinsam einmal." }),
   q("spiele-kreativitaet", "candidate-spiele-kreativitaet-wuerfelspiele", "Wie viele Würfelspiele kann dein Buddy nennen?", 30, "count", { topicFamily: "tischspiele" }),
+
+  // Zeichnen
+  q("zeichnen", "q-kreativ-zeichnen-kategorie", "Wie viele Begriffe aus der gezogenen Zeichen-Kategorie kann dein Buddy in 1 Minute so zeichnen, dass sein Team sie errät?", 60, "drawing", { drawingPrompt: "category" }),
 
   // Körperliche Challenges
   q("koerperlich", "q-koerperlich-hampelmaenner", "Wie viele Hampelmänner schafft dein Buddy in 30 Sekunden?"),
@@ -468,13 +442,19 @@ export function filterQuestionsForReplay(
   const filteredQuestions = filterQuestionsByCategories(questions, selectedCategories, options);
   const seenQuestionIds = new Set(options.seenQuestionIds ?? []);
   const minimumQuestionCount = options.minimumQuestionCount ?? 1;
-  const unseenQuestions = filteredQuestions.filter((question) => !seenQuestionIds.has(question.id));
-
-  if (unseenQuestions.length >= minimumQuestionCount) {
-    return arrangeQuestionDeck(unseenQuestions.map((question) => ({ ...question })));
-  }
-
-  return filteredQuestions;
+  // A mini-game ID represents a fresh card deck. Static questions and physical
+  // tasks each need their own reserve, independent of the other pool's size.
+  const modes = new Set(filteredQuestions.map(partyMode));
+  const hasTopics = modes.delete(null);
+  const games = partyActivityCount(minimumQuestionCount, modes.size, hasTopics);
+  const topicTarget = hasTopics ? Math.max(1, minimumQuestionCount - games) : 0;
+  const physicalTarget = modes.has('physical') ? Math.ceil(games / modes.size) : 0;
+  const fresh = filteredQuestions.filter(q => isActivity(q) || !seenQuestionIds.has(q.id));
+  const needTopics = fresh.filter(q => !partyMode(q)).length < topicTarget;
+  const needPhysical = fresh.filter(q => partyMode(q) === 'physical').length < physicalTarget;
+  const reserve = filteredQuestions.filter(q => seenQuestionIds.has(q.id) && !isActivity(q)
+    && (q.category === 'koerperlich' ? needPhysical : needTopics));
+  return [...arrangeQuestionDeck(fresh), ...reserve];
 }
 
 export function findNextPlayableQuestionIndex(

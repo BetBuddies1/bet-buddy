@@ -33,9 +33,14 @@ const run = (overrides = {}) =>
     ...overrides,
   });
 
-test('accepts the committed exception file for the known dev-only chain', () => {
+test('ships with no exceptions and rejects the previous dev-only chain', () => {
   const { exceptions } = JSON.parse(readFileSync(new URL('./audit-exceptions.json', import.meta.url), 'utf8'));
-  const result = run({ exceptions });
+  assert.deepEqual(exceptions, []);
+  assert.equal(run({ exceptions }).errors.length, 4);
+});
+
+test('accepts a scoped and current dev-only exception', () => {
+  const result = run();
   assert.deepEqual(result.errors, []);
   assert.equal(result.covered.length, 4);
 });

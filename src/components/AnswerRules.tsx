@@ -7,7 +7,8 @@ export function AnswerRules() {
         <ol>
           <li>
             <strong>Jede unterschiedliche, passende Antwort zählt einmal.</strong>{' '}
-            Bei Bürobedarf zählen Kugelschreiber und Büroklammer als zwei Antworten.
+            Bei Werkzeugen zählen Hammer und Zange als zwei Antworten. Eine angezeigte
+            Sonderwertung, etwa bei Flughäfen, gilt für diese Aufgabe.
           </li>
           <li>
             <strong>Andere Bezeichnungen für dieselbe Sache zählen gemeinsam einmal.</strong>{' '}
@@ -19,8 +20,12 @@ export function AnswerRules() {
           </li>
           <li>
             <strong>Der genaue Fragetext bestimmt, was gezählt wird.</strong>{' '}
-            Bei Videospielreihen zählt „Mario“ einmal; bei einzelnen Videospieltiteln können
-            mehrere unterschiedliche Mario-Spiele zählen.
+            Bei einzelnen Videospieltiteln können mehrere unterschiedliche Mario-Spiele
+            zählen. Dasselbe Spiel auf mehreren Plattformen zählt einmal.
+          </li>
+          <li>
+            <strong>Das angezeigte Beispiel zählt nicht.</strong>{' '}
+            Auch eine andere Bezeichnung für dieselbe Beispielantwort gibt keinen Punkt.
           </li>
           <li>
             <strong>Prüft unklare oder doppelt gezählte Antworten gemeinsam.</strong>{' '}

@@ -5,6 +5,21 @@ node_modules/
 dist/
 dist-ssr/
 coverage/
+test-results/
+playwright-report/
+.devnotes/
+
+# Local captures, audio masters and credentials
+/*[Ss][Cc]reenshots/
+/*.wav
+/*.png
+/*.zip
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
 
 # Environment files
 .env

@@ -1,4 +1,5 @@
-import { categoryOptions } from '../game/categories';
+import { activityOptions, topicOptions } from '../game/categories';
+import { partyActivityCount } from '../game/questionOrdering';
 import type { SetupStep } from '../game/setupTypes';
 import type { CategoryId } from '../game/types';
 
@@ -7,6 +8,8 @@ const standardPlayerCountOptions = [4, 6, 8] as const;
 const exceptionPlayerCountOptions = [5, 7] as const;
 
 type SetupScreenProps = {
+  jokerEnabled: boolean;
+  onToggleJoker: () => void;
   duplicatePlayerNameWarning: string | null;
   onBackToPlayers: () => void;
   onChoosePlayerCount: (count: number) => void;
@@ -14,6 +17,7 @@ type SetupScreenProps = {
   onChooseRoundCount: (count: number) => void;
   onContinueToRules: () => void;
   onPrepareTeams: () => void;
+  onSelectGroup: (group: 'topics' | 'games', enabled: boolean) => void;
   onToggleCategory: (categoryId: CategoryId) => void;
   onUpdatePlayerName: (index: number, value: string) => void;
   playerCount: number | null;
@@ -25,6 +29,8 @@ type SetupScreenProps = {
 };
 
 export function SetupScreen({
+  jokerEnabled,
+  onToggleJoker,
   duplicatePlayerNameWarning,
   onBackToPlayers,
   onChoosePlayerCount,
@@ -32,6 +38,7 @@ export function SetupScreen({
   onChooseRoundCount,
   onContinueToRules,
   onPrepareTeams,
+  onSelectGroup,
   onToggleCategory,
   onUpdatePlayerName,
   playerCount,
@@ -41,6 +48,19 @@ export function SetupScreen({
   selectedCategories,
   setupStep,
 }: SetupScreenProps) {
+  const topics = topicOptions.filter(option => selectedCategories.includes(option.id)).length;
+  const games = selectedCategories.length - topics;
+  const physicalOnly = selectedCategories.every(category => category === 'koerperlich');
+  const activityRounds = partyActivityCount(roundCount, games, topics > 0);
+  function choices(options: typeof topicOptions) {
+    return options.map(({ id, label }) => {
+      const selected = selectedCategories.includes(id);
+      return <button key={id} type="button" aria-pressed={selected}
+        className={selected ? 'is-selected' : ''} onClick={() => onToggleCategory(id)}>
+        {label}
+      </button>;
+    });
+  }
   return (
     <section
       className={`workspace setup-screen setup-step-${setupStep}`}
@@ -126,49 +146,76 @@ export function SetupScreen({
                 </button>
               ))}
             </div>
-          </section>
-
-          <section aria-labelledby="category-title">
-            <h3 id="category-title">Kategorien</h3>
-            <div className="category-grid" aria-label="Kategorien wählen">
-              {categoryOptions.map((category) => (
-                <button
-                  aria-pressed={selectedCategories.includes(category.id)}
-                  className={selectedCategories.includes(category.id) ? 'is-selected' : ''}
-                  key={category.id}
-                  onClick={() => onToggleCategory(category.id)}
-                  type="button"
-                >
-                  {category.label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section aria-labelledby="question-level-title">
-            <h3 id="question-level-title">Fragen-Niveau</h3>
-            <div className="segmented-control level-control" aria-label="Fragen-Niveau wählen">
-              <button
-                aria-pressed={!includeSpecialQuestions}
-                className={!includeSpecialQuestions ? 'is-selected' : ''}
-                onClick={() => onChooseQuestionLevel(false)}
-                type="button"
-              >
-                Normale Fragen
-              </button>
-              <button
-                aria-pressed={includeSpecialQuestions}
-                className={includeSpecialQuestions ? 'is-selected' : ''}
-                onClick={() => onChooseQuestionLevel(true)}
-                type="button"
-              >
-                Auch Spezialfragen
-              </button>
-            </div>
-            <p className="setup-hint">
-              Spezialfragen sind spezielleres Wissen, z.B. Harry-Potter-Zaubersprüche.
+            <p className="setup-hint" aria-live="polite">
+              {games === 0 ? 'Nur Fragerunden' : topics === 0 ? 'Nur Mitmachspiele'
+                : `${roundCount - activityRounds} Fragerunden · ${activityRounds} Mitmachrunden`}
+              {games > activityRounds && ` · ${activityRounds} von ${games} Spielen`}
             </p>
           </section>
+
+          <section aria-labelledby="activity-title">
+            <div className="activity-heading">
+              <h3 id="activity-title">Mitmachspiele</h3>
+              <button type="button" disabled={!topics && games === activityOptions.length}
+                onClick={() => onSelectGroup('games', games !== activityOptions.length)}>
+                {games === activityOptions.length ? 'Alle abwählen' : 'Alle auswählen'}
+              </button>
+            </div>
+            <div className="category-grid activity-grid" aria-label="Mitmachspiele wählen">
+              {choices(activityOptions)}
+            </div>
+          </section>
+
+          <details className="topic-picker">
+            <summary>Fragen <small>{topics} von {topicOptions.length} Kategorien</small></summary>
+            <div className="topic-options">
+              <button type="button" className="secondary-action" onClick={() => onSelectGroup('topics', true)}
+                disabled={topics === topicOptions.length}>Alle Themen</button>
+              <button type="button" className="secondary-action" onClick={() => onSelectGroup('topics', false)}
+                disabled={!games || !topics}>Ohne Fragen</button>
+            </div>
+            <div className="category-grid" aria-label="Kategorien wählen">{choices(topicOptions)}</div>
+
+            <section aria-labelledby="question-level-title">
+              <h3 id="question-level-title">Fragen-Niveau</h3>
+              <div className="segmented-control level-control" aria-label="Fragen-Niveau wählen">
+                <button
+                  aria-pressed={!includeSpecialQuestions}
+                  className={!includeSpecialQuestions ? 'is-selected' : ''}
+                  onClick={() => onChooseQuestionLevel(false)}
+                  type="button"
+                >
+                  Normale Fragen
+                </button>
+                <button
+                  aria-pressed={includeSpecialQuestions}
+                  className={includeSpecialQuestions ? 'is-selected' : ''}
+                  onClick={() => onChooseQuestionLevel(true)}
+                  type="button"
+                >
+                  Auch Spezialfragen
+                </button>
+              </div>
+              <p className="setup-hint">
+                Spezialfragen sind spezielleres Wissen, z.B. Harry-Potter-Zaubersprüche.
+              </p>
+            </section>
+          </details>
+
+          <div className="joker-setting">
+            <details>
+              <summary aria-label="Risikojoker erklärt">Risikojoker <span aria-hidden="true">i</span></summary>
+              <p>1× pro Team und Partie. Nach dem Erhöhen den Joker setzen und weitergeben.
+                Werdet ihr überboten, behaltet ihr ihn.</p>
+              <p>Geschafft? <b>+2 für euch.</b> Sonst <b>je +2 für alle anderen.</b> Ohne Joker geht es um 1 Punkt.
+                Kein Joker bei körperlichen Aufgaben.</p>
+            </details>
+            <button type="button" role="switch" aria-label="Risikojoker" disabled={physicalOnly}
+              aria-checked={jokerEnabled && !physicalOnly} onClick={onToggleJoker}>
+              {jokerEnabled && !physicalOnly ? 'An' : 'Aus'}<span aria-hidden="true" />
+            </button>
+            {physicalOnly && <p role="status">Bei rein körperlichen Aufgaben ist der Joker aus.</p>}
+          </div>
 
           <div className="action-row">
             <button className="secondary-action" onClick={onBackToPlayers} type="button">
